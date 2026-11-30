@@ -3,6 +3,8 @@ const API_SOLICITUDES = API_USUARIOS + "solicitudes/";
 const API_RESENAS = API_USUARIOS + "resenas/";
 const API_NOTIFICACIONES = API_USUARIOS + "notificaciones/";
 const API_TRABAJOS = API_USUARIOS + "perfil-profesional/trabajos/";
+const API_CONVERSACIONES = API_USUARIOS + "conversaciones/";
+let conversacionChatActiva = null;
 
 let profesionalParaSolicitud = null;
 
@@ -342,6 +344,11 @@ async function cargarNotificaciones() {
                     window.cerrarNotificaciones();
                     window.abrirPanelSolicitudes();
                 }));
+            } else if (notificacion.destino === "chat") {
+                tarjeta.appendChild(botonAccionSolicitud("Abrir mensajes", "btn-secondary", () => {
+                    window.cerrarNotificaciones();
+                    window.abrirBandejaChat();
+                }));
             }
             if (!notificacion.leida) {
                 tarjeta.appendChild(botonAccionSolicitud("Marcar como leída", "btn-secondary", () => marcarNotificacionLeida(notificacion.id)));
@@ -442,11 +449,101 @@ window.cargarContadorNotificaciones = async function (datosPrevios) {
     }
 };
 
+window.abrirBandejaChat = async function () {
+    if (!usuarioInteracciones()) { abrirLogin(); return; }
+    document.getElementById("chatModal").classList.add("show");
+    document.getElementById("chatForm").hidden = true;
+    conversacionChatActiva = null;
+    await cargarConversacionesChat();
+};
+
+window.abrirChatConProfesional = async function (perfilId) {
+    const usuario = usuarioInteracciones();
+    if (!usuario) { abrirLogin(); return; }
+    if (usuario.es_trabajador) { mostrarMensaje("Inicia sesión como cliente para contactar profesionales."); return; }
+    try {
+        const response = await solicitudAutenticada(API_CONVERSACIONES, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ profesional: perfilId })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(mensajeErrorApi(data, "No se pudo abrir el chat."));
+        document.getElementById("chatModal").classList.add("show");
+        await cargarConversacionesChat();
+        await seleccionarConversacionChat(data.id, data.profesional_nombre);
+    } catch (error) { mostrarMensaje(error.message || "No se pudo conectar con el servidor."); }
+};
+
+window.cerrarChat = function () { document.getElementById("chatModal").classList.remove("show"); };
+
+async function cargarConversacionesChat() {
+    const lista = document.getElementById("chatConversations");
+    lista.replaceChildren(crearNodo("p", "worker-empty", "Cargando conversaciones…"));
+    try {
+        const response = await solicitudAutenticada(API_CONVERSACIONES);
+        const rows = await response.json();
+        if (!response.ok) throw new Error("No se pudieron cargar las conversaciones.");
+        lista.replaceChildren();
+        if (!rows.length) lista.appendChild(crearNodo("p", "worker-empty", "Todavía no tienes conversaciones."));
+        rows.forEach((row) => {
+            const user = usuarioInteracciones();
+            const nombre = user.es_trabajador ? row.cliente_nombre : row.profesional_nombre;
+            lista.appendChild(botonAccionSolicitud(nombre, "btn-secondary", () => seleccionarConversacionChat(row.id, nombre)));
+        });
+    } catch (error) { lista.replaceChildren(crearNodo("p", "worker-empty", error.message)); }
+}
+
+async function seleccionarConversacionChat(id, nombre) {
+    conversacionChatActiva = id;
+    document.getElementById("chatTitle").textContent = nombre || "Conversación";
+    document.getElementById("chatForm").hidden = false;
+    document.getElementById("chatFeedback").textContent = "";
+    await cargarMensajesChat();
+}
+
+async function cargarMensajesChat() {
+    if (!conversacionChatActiva) return;
+    const panel = document.getElementById("chatMessages");
+    try {
+        const response = await solicitudAutenticada(API_CONVERSACIONES + conversacionChatActiva + "/mensajes/");
+        const rows = await response.json();
+        if (!response.ok) throw new Error("No se pudo abrir esta conversación.");
+        panel.replaceChildren();
+        rows.forEach((row) => {
+            const bubble = crearNodo("article", row.remitente === usuarioInteracciones().id ? "chat-message mine" : "chat-message");
+            bubble.appendChild(crearNodo("strong", "", row.remitente_nombre));
+            bubble.appendChild(crearNodo("p", "", row.contenido));
+            bubble.appendChild(crearNodo("small", "", new Date(row.creado).toLocaleString("es-CO")));
+            panel.appendChild(bubble);
+        });
+        panel.scrollTop = panel.scrollHeight;
+    } catch (error) { panel.replaceChildren(crearNodo("p", "worker-empty", error.message)); }
+}
+
+window.enviarMensajeChat = async function (event) {
+    event.preventDefault();
+    const input = document.getElementById("chatMessageInput");
+    const feedback = document.getElementById("chatFeedback");
+    if (!conversacionChatActiva || !input.value.trim()) return;
+    try {
+        const response = await solicitudAutenticada(API_CONVERSACIONES + conversacionChatActiva + "/mensajes/", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contenido: input.value.trim() })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(mensajeErrorApi(data, "No se pudo enviar el mensaje."));
+        input.value = ""; feedback.textContent = "";
+        await cargarMensajesChat(); await cargarConversacionesChat(); await cargarContadorNotificaciones();
+    } catch (error) { feedback.textContent = error.message || "No se pudo conectar con el servidor."; }
+};
+
 window.actualizarBotonesInteracciones = function (usuario) {
     const solicitudes = document.getElementById("btnSolicitudes");
     const notificaciones = document.getElementById("btnNotificaciones");
+    const chat = document.getElementById("btnChat");
     solicitudes.hidden = !usuario;
     notificaciones.hidden = !usuario;
+    chat.hidden = !usuario;
     if (usuario) window.cargarContadorNotificaciones();
 };
 
@@ -465,7 +562,7 @@ document.addEventListener("DOMContentLoaded", function () {
         preview.hidden = false;
     });
 
-    ["requestModal", "dashboardModal", "notificationsModal", "reviewModal"].forEach((id) => {
+    ["requestModal", "dashboardModal", "notificationsModal", "reviewModal", "chatModal"].forEach((id) => {
         const modal = document.getElementById(id);
         modal?.addEventListener("click", (event) => {
             if (event.target === modal) modal.classList.remove("show");

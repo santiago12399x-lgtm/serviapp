@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import (
     Notificacion,
+    Conversacion,
+    MensajeChat,
     PreferenciaNotificacion,
     PuntuacionArcade,
     PerfilProfesional,
@@ -82,3 +84,7 @@ class PreferenciaNotificacionAdmin(admin.ModelAdmin):
     list_display = ('usuario', 'tipo', 'activada')
     list_filter = ('tipo', 'activada')
     search_fields = ('usuario__email',)
+
+
+admin.site.register(Conversacion)
+admin.site.register(MensajeChat)

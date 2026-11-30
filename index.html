@@ -51,6 +51,7 @@
         <button class="btn btn-secondary notification-nav-button" id="btnNotificaciones" type="button" hidden onclick="abrirNotificaciones()">
             Notificaciones <span id="notificationCount" class="notification-count" hidden>0</span>
         </button>
+        <button class="btn btn-secondary" id="btnChat" type="button" hidden onclick="abrirBandejaChat()">Mensajes</button>
 
     </nav>
 
@@ -823,6 +824,26 @@
             <h2 id="dashboardTitle">Mis solicitudes</h2>
             <p id="dashboardFeedback" class="profile-editor-intro" aria-live="polite"></p>
             <div id="dashboardRequests" class="dashboard-list"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="chatModal">
+        <div class="auth-modal app-panel-modal chat-modal">
+            <button class="close-modal" type="button" onclick="cerrarChat()">×</button>
+            <h2>Mensajes</h2>
+            <div class="chat-layout">
+                <section><h3>Conversaciones</h3><div id="chatConversations" class="dashboard-list"></div></section>
+                <section class="chat-thread">
+                    <h3 id="chatTitle">Elige una conversación</h3>
+                    <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+                    <form id="chatForm" onsubmit="enviarMensajeChat(event)" hidden>
+                        <label for="chatMessageInput">Mensaje</label>
+                        <textarea id="chatMessageInput" maxlength="2000" rows="2" required></textarea>
+                        <p id="chatFeedback" class="profile-feedback" aria-live="polite"></p>
+                        <button class="btn btn-primary" type="submit">Enviar mensaje</button>
+                    </form>
+                </section>
+            </div>
         </div>
     </div>
 

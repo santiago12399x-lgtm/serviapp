@@ -6,6 +6,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .models import (
+    Conversacion,
+    MensajeChat,
     Notificacion,
     PerfilProfesional,
     PuntuacionArcade,
@@ -396,3 +398,37 @@ class NotificacionPreferenciasTests(TestCase):
         )
         self.assertEqual(desconocido.status_code, 400)
         self.assertEqual(valor_invalido.status_code, 400)
+
+
+class ChatDirectoTests(TestCase):
+    def setUp(self):
+        self.cliente = Usuario.objects.create_user(email='chat-cliente@example.com', password='ClaveSegura!2026')
+        self.trabajador = Usuario.objects.create_user(email='chat-pro@example.com', password='ClaveSegura!2026', es_trabajador=True)
+        self.ajeno = Usuario.objects.create_user(email='chat-otro@example.com', password='ClaveSegura!2026')
+        self.perfil = PerfilProfesional.objects.create(
+            usuario=self.trabajador, categoria='hogar', oficio='Plomero', servicios='Reparaciones',
+            descripcion='Servicios de plomería', ubicacion='Bogotá', disponibilidad='Diaria',
+        )
+        self.api = APIClient()
+
+    def test_cliente_inicia_trabajador_responde_y_ajeno_no_puede_leer(self):
+        self.api.force_authenticate(user=self.cliente)
+        inicio = self.api.post('/api/usuarios/conversaciones/', {'profesional': self.perfil.id}, format='json')
+        self.assertEqual(inicio.status_code, 200)
+        conversacion_id = inicio.data['id']
+        self.assertEqual(Conversacion.objects.count(), 1)
+        # Abrir el mismo perfil reutiliza la conversación existente.
+        self.assertEqual(self.api.post('/api/usuarios/conversaciones/', {'profesional': self.perfil.id}, format='json').data['id'], conversacion_id)
+
+        self.api.force_authenticate(user=self.cliente)
+        enviado = self.api.post(f'/api/usuarios/conversaciones/{conversacion_id}/mensajes/', {'contenido': 'Hola, necesito reparar una fuga.'}, format='json')
+        self.assertEqual(enviado.status_code, 201)
+        self.api.force_authenticate(user=self.trabajador)
+        respuesta = self.api.post(f'/api/usuarios/conversaciones/{conversacion_id}/mensajes/', {'contenido': 'Hola, puedo ayudarte.'}, format='json')
+        self.assertEqual(respuesta.status_code, 201)
+        mensajes = self.api.get(f'/api/usuarios/conversaciones/{conversacion_id}/mensajes/')
+        self.assertEqual(len(mensajes.data), 2)
+
+        self.api.force_authenticate(user=self.ajeno)
+        prohibida = self.api.get(f'/api/usuarios/conversaciones/{conversacion_id}/mensajes/')
+        self.assertEqual(prohibida.status_code, 403)

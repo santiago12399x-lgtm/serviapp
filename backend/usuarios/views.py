@@ -13,6 +13,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import (
     Notificacion,
+    Conversacion,
+    MensajeChat,
     PreferenciaNotificacion,
     PuntuacionArcade,
     PerfilProfesional,
@@ -22,6 +24,8 @@ from .models import (
     Usuario,
 )
 from .serializers import (
+    ConversacionSerializer,
+    MensajeChatSerializer,
     CrearResenaSerializer,
     LoginTokenObtainPairSerializer,
     NotificacionSerializer,
@@ -270,6 +274,61 @@ class SolicitudesServicioView(APIView):
             SolicitudServicioSerializer(solicitud).data,
             status=status.HTTP_201_CREATED,
         )
+
+
+class ConversacionesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = Conversacion.objects.select_related('cliente', 'profesional__usuario')
+        if request.user.es_trabajador:
+            qs = qs.filter(profesional__usuario=request.user)
+        else:
+            qs = qs.filter(cliente=request.user)
+        return Response(ConversacionSerializer(qs, many=True).data)
+
+    def post(self, request):
+        if request.user.es_trabajador:
+            raise PermissionDenied('Solo el cliente puede iniciar una conversación desde un perfil.')
+        perfil = get_object_or_404(PerfilProfesional, pk=request.data.get('profesional'), usuario__es_trabajador=True)
+        if perfil.usuario_id == request.user.id:
+            raise PermissionDenied('No puedes iniciar una conversación contigo mismo.')
+        conversacion, _ = Conversacion.objects.get_or_create(cliente=request.user, profesional=perfil)
+        return Response(ConversacionSerializer(conversacion).data, status=status.HTTP_200_OK)
+
+
+class MensajesChatView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _conversacion(self, request, pk):
+        conversacion = get_object_or_404(
+            Conversacion.objects.select_related('cliente', 'profesional__usuario'), pk=pk,
+        )
+        if request.user.id not in (conversacion.cliente_id, conversacion.profesional.usuario_id):
+            raise PermissionDenied('No perteneces a esta conversación.')
+        return conversacion
+
+    def get(self, request, pk):
+        conversacion = self._conversacion(request, pk)
+        mensajes = conversacion.mensajes.all()
+        mensajes.exclude(remitente=request.user).filter(leido=False).update(leido=True)
+        return Response(MensajeChatSerializer(mensajes, many=True).data)
+
+    def post(self, request, pk):
+        conversacion = self._conversacion(request, pk)
+        serializer = MensajeChatSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        mensaje = serializer.save(conversacion=conversacion, remitente=request.user)
+        conversacion.save(update_fields=['actualizada'])
+        otro = conversacion.profesional.usuario if request.user.id == conversacion.cliente_id else conversacion.cliente
+        crear_notificacion(
+            usuario=otro,
+            tipo=Notificacion.Tipo.MENSAJE_NUEVO,
+            titulo='Nuevo mensaje',
+            mensaje='Tienes un mensaje nuevo en ServiApp.',
+            destino=Notificacion.Destino.CHAT,
+        )
+        return Response(MensajeChatSerializer(mensaje).data, status=status.HTTP_201_CREATED)
 
 
 class CambiarSolicitudServicioView(APIView):

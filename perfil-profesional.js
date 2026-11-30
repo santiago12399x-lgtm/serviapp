@@ -230,13 +230,7 @@ function crearTarjetaProfesional(profesional) {
 
     const contactar = crearElemento("button", "btn btn-primary", "Contactar");
     contactar.type = "button";
-    if (profesional.telefono) {
-        contactar.addEventListener("click", () => {
-            window.location.href = "tel:" + profesional.telefono.replace(/[^+\d]/g, "");
-        });
-    } else {
-        contactar.addEventListener("click", () => mostrarMensaje("El profesional no ha compartido su teléfono público."));
-    }
+    contactar.addEventListener("click", () => abrirChatConProfesional(profesional.id));
     acciones.appendChild(contactar);
     contenido.appendChild(acciones);
     tarjeta.append(imagen, contenido);
@@ -370,9 +364,7 @@ window.verPerfilTrabajador = async function (id) {
         if (!(perfil.resenas || []).length) resenas.appendChild(crearElemento("p", "worker-empty", "Aún no hay opiniones publicadas."));
         document.getElementById("perfilVerificado").style.display = "none";
         const boton = document.getElementById("perfilBtnContactar");
-        boton.onclick = perfil.telefono
-            ? () => { window.location.href = "tel:" + perfil.telefono.replace(/[^+\d]/g, ""); }
-            : () => mostrarMensaje("El profesional no ha compartido su teléfono público.");
+        boton.onclick = () => abrirChatConProfesional(perfil.id);
         document.getElementById("perfilBtnSolicitar").onclick = () => solicitarServicioDesdePerfil(perfil.id, perfil.nombre, perfil.oficio);
         document.getElementById("profileModal").classList.add("show");
     } catch (error) {

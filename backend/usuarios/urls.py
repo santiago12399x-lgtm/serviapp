@@ -1,6 +1,8 @@
 from django.urls import path
 from .views import (
     CambiarSolicitudServicioView,
+    ConversacionesView,
+    MensajesChatView,
     ClasificacionArcadeView,
     CrearResenaView,
     DetalleProfesionalPublicoView,
@@ -38,6 +40,8 @@ urlpatterns = [
     path('perfil-profesional/trabajos/<int:pk>/', EliminarTrabajoView.as_view(), name='eliminar-trabajo-profesional'),
     path('solicitudes/', SolicitudesServicioView.as_view(), name='solicitudes-servicio'),
     path('solicitudes/<int:pk>/', CambiarSolicitudServicioView.as_view(), name='cambiar-solicitud-servicio'),
+    path('conversaciones/', ConversacionesView.as_view(), name='conversaciones'),
+    path('conversaciones/<int:pk>/mensajes/', MensajesChatView.as_view(), name='mensajes-chat'),
     path('resenas/', CrearResenaView.as_view(), name='crear-resena'),
     path('notificaciones/', NotificacionesView.as_view(), name='notificaciones'),
     path('notificaciones/preferencias/', PreferenciasNotificacionesView.as_view(), name='preferencias-notificaciones'),

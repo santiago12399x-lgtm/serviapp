@@ -1601,3 +1601,11 @@ footer {
     .notification-preferences { padding: 12px; }
     .notification-preferences-list { grid-template-columns: 1fr; }
 }
+.chat-modal { width: min(900px, calc(100vw - 28px)); }
+.chat-layout { display: grid; grid-template-columns: minmax(170px, 0.8fr) minmax(0, 1.7fr); gap: 18px; }
+.chat-messages { height: min(48vh, 440px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #f3f7f8; border-radius: 12px; }
+.chat-message { align-self: flex-start; max-width: 86%; padding: 10px 13px; background: white; border-radius: 12px; box-shadow: 0 2px 10px #132b3b12; }
+.chat-message.mine { align-self: flex-end; background: #dff5e8; }
+.chat-message p { margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-message small { color: #65717b; }
+@media (max-width: 650px) { .chat-layout { grid-template-columns: 1fr; } .chat-messages { height: 34vh; } }

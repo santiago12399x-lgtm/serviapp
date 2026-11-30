@@ -145,6 +145,28 @@ class SolicitudServicio(models.Model):
         return f'{self.servicio} ({self.get_estado_display()})'
 
 
+class Conversacion(models.Model):
+    cliente = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='conversaciones_cliente')
+    profesional = models.ForeignKey(PerfilProfesional, on_delete=models.CASCADE, related_name='conversaciones')
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-actualizada', '-id']
+        constraints = [models.UniqueConstraint(fields=['cliente', 'profesional'], name='conversacion_cliente_profesional_unica')]
+
+
+class MensajeChat(models.Model):
+    conversacion = models.ForeignKey(Conversacion, on_delete=models.CASCADE, related_name='mensajes')
+    remitente = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='mensajes_chat')
+    contenido = models.CharField(max_length=2000)
+    leido = models.BooleanField(default=False)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado', 'id']
+
+
 class Resena(models.Model):
     solicitud = models.OneToOneField(
         SolicitudServicio,
@@ -180,6 +202,7 @@ class Notificacion(models.Model):
 
     class Destino(models.TextChoices):
         SOLICITUDES = 'solicitudes', 'Solicitudes'
+        CHAT = 'chat', 'Chat'
 
     usuario = models.ForeignKey(
         Usuario,

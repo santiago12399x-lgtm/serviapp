@@ -4,6 +4,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.utils import timezone
 from .models import (
     Notificacion,
+    Conversacion,
+    MensajeChat,
     PuntuacionArcade,
     PerfilProfesional,
     Resena,
@@ -216,6 +218,44 @@ class NotificacionSerializer(serializers.ModelSerializer):
         model = Notificacion
         fields = ['id', 'titulo', 'tipo', 'mensaje', 'destino', 'solicitud', 'leida', 'creado']
         read_only_fields = fields
+
+
+class ConversacionSerializer(serializers.ModelSerializer):
+    profesional_nombre = serializers.SerializerMethodField()
+    cliente_nombre = serializers.SerializerMethodField()
+    perfil_id = serializers.IntegerField(source='profesional_id', read_only=True)
+
+    class Meta:
+        model = Conversacion
+        fields = ['id', 'profesional', 'perfil_id', 'profesional_nombre', 'cliente_nombre', 'actualizada']
+        read_only_fields = fields
+
+    def get_profesional_nombre(self, obj):
+        nombre = f'{obj.profesional.usuario.first_name} {obj.profesional.usuario.last_name}'.strip()
+        return nombre or obj.profesional.oficio
+
+    def get_cliente_nombre(self, obj):
+        nombre = f'{obj.cliente.first_name} {obj.cliente.last_name}'.strip()
+        return nombre or 'Cliente ServiApp'
+
+
+class MensajeChatSerializer(serializers.ModelSerializer):
+    remitente_nombre = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MensajeChat
+        fields = ['id', 'remitente', 'remitente_nombre', 'contenido', 'leido', 'creado']
+        read_only_fields = ['id', 'remitente', 'remitente_nombre', 'leido', 'creado']
+
+    def validate_contenido(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Escribe un mensaje antes de enviarlo.')
+        return value
+
+    def get_remitente_nombre(self, obj):
+        nombre = f'{obj.remitente.first_name} {obj.remitente.last_name}'.strip()
+        return nombre or 'Usuario ServiApp'
 
 
 class PerfilProfesionalPublicoSerializer(serializers.ModelSerializer):
