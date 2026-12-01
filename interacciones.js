@@ -5,6 +5,7 @@ const API_NOTIFICACIONES = API_USUARIOS + "notificaciones/";
 const API_TRABAJOS = API_USUARIOS + "perfil-profesional/trabajos/";
 const API_CONVERSACIONES = API_USUARIOS + "conversaciones/";
 let conversacionChatActiva = null;
+let ultimoConteoAvisos = null;
 
 let profesionalParaSolicitud = null;
 
@@ -345,6 +346,11 @@ async function cargarNotificaciones() {
                     window.abrirPanelSolicitudes();
                 }));
             } else if (notificacion.destino === "chat") {
+                tarjeta.appendChild(botonAccionSolicitud("Responder mensaje", "btn-primary", () => {
+                    window.cerrarNotificaciones();
+                    window.abrirBandejaChat(notificacion.conversacion);
+                }));
+            } else if (notificacion.destino === "chat") {
                 tarjeta.appendChild(botonAccionSolicitud("Abrir mensajes", "btn-secondary", () => {
                     window.cerrarNotificaciones();
                     window.abrirBandejaChat();
@@ -441,6 +447,11 @@ window.cargarContadorNotificaciones = async function (datosPrevios) {
     try {
         const datos = datosPrevios || await (await solicitudAutenticada(API_NOTIFICACIONES)).json();
         const sinLeer = datos.filter((notificacion) => !notificacion.leida).length;
+        if (ultimoConteoAvisos !== null && sinLeer > ultimoConteoAvisos) {
+            const nuevoMensaje = datos.find((item) => !item.leida && item.tipo === "mensaje_nuevo");
+            if (nuevoMensaje) mostrarMensaje("Nuevo mensaje: " + nuevoMensaje.mensaje);
+        }
+        ultimoConteoAvisos = sinLeer;
         boton.hidden = false;
         contador.hidden = !sinLeer;
         contador.textContent = String(sinLeer);
@@ -449,12 +460,12 @@ window.cargarContadorNotificaciones = async function (datosPrevios) {
     }
 };
 
-window.abrirBandejaChat = async function () {
+window.abrirBandejaChat = async function (seleccionarId = null) {
     if (!usuarioInteracciones()) { abrirLogin(); return; }
     document.getElementById("chatModal").classList.add("show");
     document.getElementById("chatForm").hidden = true;
     conversacionChatActiva = null;
-    await cargarConversacionesChat();
+    await cargarConversacionesChat(seleccionarId);
 };
 
 window.abrirChatConProfesional = async function (perfilId) {
@@ -470,13 +481,13 @@ window.abrirChatConProfesional = async function (perfilId) {
         if (!response.ok) throw new Error(mensajeErrorApi(data, "No se pudo abrir el chat."));
         document.getElementById("chatModal").classList.add("show");
         await cargarConversacionesChat();
-        await seleccionarConversacionChat(data.id, data.profesional_nombre);
+        await seleccionarConversacionChat(data.id, data.profesional_nombre, data.foto_profesional);
     } catch (error) { mostrarMensaje(error.message || "No se pudo conectar con el servidor."); }
 };
 
 window.cerrarChat = function () { document.getElementById("chatModal").classList.remove("show"); };
 
-async function cargarConversacionesChat() {
+async function cargarConversacionesChat(seleccionarId = null) {
     const lista = document.getElementById("chatConversations");
     lista.replaceChildren(crearNodo("p", "worker-empty", "Cargando conversaciones…"));
     try {
@@ -488,14 +499,28 @@ async function cargarConversacionesChat() {
         rows.forEach((row) => {
             const user = usuarioInteracciones();
             const nombre = user.es_trabajador ? row.cliente_nombre : row.profesional_nombre;
-            lista.appendChild(botonAccionSolicitud(nombre, "btn-secondary", () => seleccionarConversacionChat(row.id, nombre)));
+            const item = crearNodo("button", "chat-conversation");
+            item.type = "button";
+            const avatar = document.createElement("img");
+            avatar.className = "chat-avatar";
+            const fotoParticipante = user.es_trabajador ? row.foto_cliente : row.foto_profesional;
+            avatar.src = urlMediaServiApp(fotoParticipante);
+            avatar.alt = "";
+            avatar.hidden = !fotoParticipante;
+            item.append(avatar, crearNodo("span", "", nombre));
+            item.addEventListener("click", () => seleccionarConversacionChat(row.id, nombre, fotoParticipante));
+            lista.appendChild(item);
+            if (Number(seleccionarId) === row.id) seleccionarConversacionChat(row.id, nombre, fotoParticipante);
         });
     } catch (error) { lista.replaceChildren(crearNodo("p", "worker-empty", error.message)); }
 }
 
-async function seleccionarConversacionChat(id, nombre) {
+async function seleccionarConversacionChat(id, nombre, foto = "") {
     conversacionChatActiva = id;
     document.getElementById("chatTitle").textContent = nombre || "Conversación";
+    const avatar = document.getElementById("chatAvatar");
+    avatar.src = foto ? urlMediaServiApp(foto) : "";
+    avatar.hidden = !foto;
     document.getElementById("chatForm").hidden = false;
     document.getElementById("chatFeedback").textContent = "";
     await cargarMensajesChat();
@@ -511,6 +536,13 @@ async function cargarMensajesChat() {
         panel.replaceChildren();
         rows.forEach((row) => {
             const bubble = crearNodo("article", row.remitente === usuarioInteracciones().id ? "chat-message mine" : "chat-message");
+            if (row.remitente_foto) {
+                const avatar = document.createElement("img");
+                avatar.className = "chat-message-avatar";
+                avatar.src = urlMediaServiApp(row.remitente_foto);
+                avatar.alt = "Foto de " + row.remitente_nombre;
+                bubble.appendChild(avatar);
+            }
             bubble.appendChild(crearNodo("strong", "", row.remitente_nombre));
             bubble.appendChild(crearNodo("p", "", row.contenido));
             bubble.appendChild(crearNodo("small", "", new Date(row.creado).toLocaleString("es-CO")));
@@ -541,10 +573,58 @@ window.actualizarBotonesInteracciones = function (usuario) {
     const solicitudes = document.getElementById("btnSolicitudes");
     const notificaciones = document.getElementById("btnNotificaciones");
     const chat = document.getElementById("btnChat");
+    const perfilCliente = document.getElementById("btnPerfilCliente");
     solicitudes.hidden = !usuario;
     notificaciones.hidden = !usuario;
     chat.hidden = !usuario;
+    perfilCliente.hidden = !usuario || usuario.es_trabajador;
     if (usuario) window.cargarContadorNotificaciones();
+};
+
+window.abrirPerfilCliente = async function () {
+    document.getElementById("clientProfileModal").classList.add("show");
+    document.getElementById("clientProfileFeedback").textContent = "Cargando perfil…";
+    try {
+        const response = await solicitudAutenticada(API_USUARIOS + "perfil/");
+        const user = await response.json();
+        if (!response.ok) throw new Error("No se pudo cargar el perfil.");
+        document.getElementById("clientFirstName").value = user.first_name || "";
+        document.getElementById("clientLastName").value = user.last_name || "";
+        document.getElementById("clientPhone").value = user.telefono || "";
+        const preview = document.getElementById("clientPhotoPreview");
+        preview.src = user.foto_perfil ? urlMediaServiApp(user.foto_perfil) : "";
+        preview.hidden = !user.foto_perfil;
+        document.getElementById("clientProfileFeedback").textContent = "";
+    } catch (error) { document.getElementById("clientProfileFeedback").textContent = error.message; }
+};
+
+window.cerrarPerfilCliente = function () { document.getElementById("clientProfileModal").classList.remove("show"); };
+
+window.guardarPerfilCliente = async function (event) {
+    event.preventDefault();
+    const inputFoto = document.getElementById("clientPhoto");
+    const file = inputFoto.files[0];
+    const feedback = document.getElementById("clientProfileFeedback");
+    if (file && file.size > 5 * 1024 * 1024) { feedback.textContent = "La foto no puede superar 5 MB."; return; }
+    const data = new FormData();
+    data.append("first_name", document.getElementById("clientFirstName").value.trim());
+    data.append("last_name", document.getElementById("clientLastName").value.trim());
+    data.append("telefono", document.getElementById("clientPhone").value.trim());
+    if (file) data.append("foto_perfil", file);
+    const button = document.getElementById("clientProfileSave");
+    button.disabled = true; feedback.textContent = "Guardando…";
+    try {
+        const response = await solicitudAutenticada(API_USUARIOS + "perfil/", { method: "PATCH", body: data });
+        const user = await response.json();
+        if (!response.ok) throw new Error(mensajeErrorApi(user, "No se pudo guardar el perfil."));
+        sessionStorage.setItem("serviappUsuario", JSON.stringify(user));
+        const preview = document.getElementById("clientPhotoPreview");
+        preview.src = user.foto_perfil ? urlMediaServiApp(user.foto_perfil) : "";
+        preview.hidden = !user.foto_perfil;
+        feedback.textContent = "Perfil guardado.";
+        inputFoto.value = "";
+    } catch (error) { feedback.textContent = error.message || "No se pudo conectar con el servidor."; }
+    finally { button.disabled = false; }
 };
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -562,13 +642,27 @@ document.addEventListener("DOMContentLoaded", function () {
         preview.hidden = false;
     });
 
-    ["requestModal", "dashboardModal", "notificationsModal", "reviewModal", "chatModal"].forEach((id) => {
+    ["requestModal", "dashboardModal", "notificationsModal", "reviewModal", "chatModal", "clientProfileModal"].forEach((id) => {
         const modal = document.getElementById(id);
         modal?.addEventListener("click", (event) => {
             if (event.target === modal) modal.classList.remove("show");
         });
     });
 
+    document.getElementById("clientPhoto")?.addEventListener("change", (event) => {
+        const file = event.target.files[0];
+        const preview = document.getElementById("clientPhotoPreview");
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) { event.target.value = ""; mostrarMensaje("La foto no puede superar 5 MB."); return; }
+        preview.src = URL.createObjectURL(file);
+        preview.hidden = false;
+    });
+
     const usuario = usuarioInteracciones();
-    if (usuario) window.actualizarBotonesInteracciones(usuario);
+    if (usuario) {
+        window.actualizarBotonesInteracciones(usuario);
+    }
+    window.setInterval(() => {
+        if (usuarioInteracciones() && sessionStorage.getItem("serviappAccessToken")) window.cargarContadorNotificaciones();
+    }, 12000);
 });

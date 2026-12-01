@@ -100,7 +100,7 @@ class LoginView(TokenObtainPairView):
     serializer_class = LoginTokenObtainPairSerializer
 
 
-class PerfilUsuarioView(generics.RetrieveAPIView):
+class PerfilUsuarioView(generics.RetrieveUpdateAPIView):
     serializer_class = UsuarioSerializer
     permission_classes = [IsAuthenticated]
 
@@ -327,6 +327,7 @@ class MensajesChatView(APIView):
             titulo='Nuevo mensaje',
             mensaje='Tienes un mensaje nuevo en ServiApp.',
             destino=Notificacion.Destino.CHAT,
+            conversacion=conversacion,
         )
         return Response(MensajeChatSerializer(mensaje).data, status=status.HTTP_201_CREATED)
 

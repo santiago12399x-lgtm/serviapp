@@ -35,6 +35,8 @@ class Usuario(AbstractUser):
 
     telefono = models.CharField(max_length=15, blank=True)
 
+    foto_perfil = models.ImageField(upload_to='usuarios/', blank=True, null=True, validators=[VALIDAR_FOTO])
+
     es_trabajador = models.BooleanField(default=False)
 
     USERNAME_FIELD = 'email'
@@ -211,6 +213,13 @@ class Notificacion(models.Model):
     )
     solicitud = models.ForeignKey(
         SolicitudServicio,
+        on_delete=models.SET_NULL,
+        related_name='notificaciones',
+        blank=True,
+        null=True,
+    )
+    conversacion = models.ForeignKey(
+        Conversacion,
         on_delete=models.SET_NULL,
         related_name='notificaciones',
         blank=True,

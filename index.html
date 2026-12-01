@@ -44,6 +44,7 @@
             onclick="abrirMiPerfilProfesional()">
             Mi perfil profesional
         </button>
+        <button class="btn btn-secondary" id="btnPerfilCliente" type="button" hidden onclick="abrirPerfilCliente()">Mi perfil</button>
 
         <button class="btn btn-secondary" id="btnSolicitudes" type="button" hidden onclick="abrirPanelSolicitudes()">
             Mis solicitudes
@@ -834,7 +835,7 @@
             <div class="chat-layout">
                 <section><h3>Conversaciones</h3><div id="chatConversations" class="dashboard-list"></div></section>
                 <section class="chat-thread">
-                    <h3 id="chatTitle">Elige una conversación</h3>
+                    <h3 class="chat-heading"><img id="chatAvatar" class="chat-avatar" alt="Foto del profesional" hidden><span id="chatTitle">Elige una conversación</span></h3>
                     <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
                     <form id="chatForm" onsubmit="enviarMensajeChat(event)" hidden>
                         <label for="chatMessageInput">Mensaje</label>
@@ -844,6 +845,24 @@
                     </form>
                 </section>
             </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="clientProfileModal">
+        <div class="auth-modal app-panel-modal">
+            <button class="close-modal" type="button" onclick="cerrarPerfilCliente()">×</button>
+            <h2>Mi perfil de cliente</h2>
+            <p class="profile-editor-intro">Agrega tu foto y tus datos para que los profesionales te reconozcan al conversar.</p>
+            <form id="clientProfileForm" onsubmit="guardarPerfilCliente(event)">
+                <label for="clientFirstName">Nombre</label><input id="clientFirstName" maxlength="150" required>
+                <label for="clientLastName">Apellido</label><input id="clientLastName" maxlength="150">
+                <label for="clientPhone">Teléfono</label><input id="clientPhone" type="tel" maxlength="15">
+                <label for="clientPhoto">Foto de perfil (JPG, PNG o WEBP; máximo 5 MB)</label>
+                <input id="clientPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+                <img id="clientPhotoPreview" class="client-photo-preview" alt="Vista previa de tu foto" hidden>
+                <p id="clientProfileFeedback" class="profile-feedback" aria-live="polite"></p>
+                <button id="clientProfileSave" type="submit" class="btn btn-primary auth-button">Guardar perfil</button>
+            </form>
         </div>
     </div>
 

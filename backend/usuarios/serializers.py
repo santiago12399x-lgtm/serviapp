@@ -60,7 +60,13 @@ class RegistroUsuarioSerializer(serializers.ModelSerializer):
 class UsuarioSerializer(serializers.ModelSerializer):
     class Meta:
         model = Usuario
-        fields = ['id', 'email', 'first_name', 'last_name', 'telefono', 'es_trabajador']
+        fields = ['id', 'email', 'first_name', 'last_name', 'telefono', 'es_trabajador', 'foto_perfil']
+        read_only_fields = ['id', 'email', 'es_trabajador']
+
+    def validate_foto_perfil(self, value):
+        if value and value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError('La foto no puede superar 5 MB.')
+        return value
 
 
 class LoginTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -216,7 +222,7 @@ class CrearResenaSerializer(serializers.ModelSerializer):
 class NotificacionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notificacion
-        fields = ['id', 'titulo', 'tipo', 'mensaje', 'destino', 'solicitud', 'leida', 'creado']
+        fields = ['id', 'titulo', 'tipo', 'mensaje', 'destino', 'solicitud', 'conversacion', 'leida', 'creado']
         read_only_fields = fields
 
 
@@ -224,10 +230,12 @@ class ConversacionSerializer(serializers.ModelSerializer):
     profesional_nombre = serializers.SerializerMethodField()
     cliente_nombre = serializers.SerializerMethodField()
     perfil_id = serializers.IntegerField(source='profesional_id', read_only=True)
+    foto_profesional = serializers.ImageField(source='profesional.foto_perfil', read_only=True)
+    foto_cliente = serializers.ImageField(source='cliente.foto_perfil', read_only=True)
 
     class Meta:
         model = Conversacion
-        fields = ['id', 'profesional', 'perfil_id', 'profesional_nombre', 'cliente_nombre', 'actualizada']
+        fields = ['id', 'profesional', 'perfil_id', 'profesional_nombre', 'cliente_nombre', 'foto_profesional', 'foto_cliente', 'actualizada']
         read_only_fields = fields
 
     def get_profesional_nombre(self, obj):
@@ -241,10 +249,11 @@ class ConversacionSerializer(serializers.ModelSerializer):
 
 class MensajeChatSerializer(serializers.ModelSerializer):
     remitente_nombre = serializers.SerializerMethodField()
+    remitente_foto = serializers.SerializerMethodField()
 
     class Meta:
         model = MensajeChat
-        fields = ['id', 'remitente', 'remitente_nombre', 'contenido', 'leido', 'creado']
+        fields = ['id', 'remitente', 'remitente_nombre', 'remitente_foto', 'contenido', 'leido', 'creado']
         read_only_fields = ['id', 'remitente', 'remitente_nombre', 'leido', 'creado']
 
     def validate_contenido(self, value):
@@ -256,6 +265,12 @@ class MensajeChatSerializer(serializers.ModelSerializer):
     def get_remitente_nombre(self, obj):
         nombre = f'{obj.remitente.first_name} {obj.remitente.last_name}'.strip()
         return nombre or 'Usuario ServiApp'
+
+    def get_remitente_foto(self, obj):
+        if obj.remitente.es_trabajador:
+            perfil = getattr(obj.remitente, 'perfil_profesional', None)
+            return perfil.foto_perfil.url if perfil and perfil.foto_perfil else None
+        return obj.remitente.foto_perfil.url if obj.remitente.foto_perfil else None
 
 
 class PerfilProfesionalPublicoSerializer(serializers.ModelSerializer):
