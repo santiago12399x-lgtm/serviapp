@@ -1,12 +1,15 @@
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.shortcuts import get_object_or_404
 from django.db.models import Max
 from datetime import timedelta
+from django.contrib.admin.models import LogEntry, CHANGE
+from django.contrib.contenttypes.models import ContentType
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.throttling import ScopedRateThrottle
@@ -104,8 +107,105 @@ class PerfilUsuarioView(generics.RetrieveUpdateAPIView):
     serializer_class = UsuarioSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), 'request': self.request}
+
     def get_object(self):
         return self.request.user
+
+
+class PanelAdministracionView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        usuarios = Usuario.objects.order_by('-date_joined').values(
+            'id', 'email', 'first_name', 'last_name', 'telefono', 'es_trabajador', 'is_active', 'is_staff', 'is_superuser', 'date_joined'
+        )
+        perfiles = PerfilProfesional.objects.select_related('usuario').order_by('-actualizado')
+        solicitudes = SolicitudServicio.objects.select_related('cliente', 'profesional__usuario').order_by('-creado')[:100]
+        desde = timezone.now() - timedelta(days=365)
+        crecimiento = list(
+            Usuario.objects.filter(date_joined__gte=desde)
+            .annotate(mes=TruncMonth('date_joined'))
+            .values('mes', 'es_trabajador').annotate(total=Count('id'))
+            .order_by('mes', 'es_trabajador')
+        )
+        tipo_usuario = ContentType.objects.get_for_model(Usuario)
+        auditoria = LogEntry.objects.filter(content_type=tipo_usuario).select_related('user').order_by('-action_time')[:25]
+        return Response({
+            'resumen': {
+                'usuarios': Usuario.objects.count(),
+                'clientes': Usuario.objects.filter(es_trabajador=False).count(),
+                'profesionales': Usuario.objects.filter(es_trabajador=True).count(),
+                'activos': Usuario.objects.filter(is_active=True).count(),
+                'suspendidos': Usuario.objects.filter(is_active=False).count(),
+                'perfiles': perfiles.count(),
+                'solicitudes': SolicitudServicio.objects.count(),
+                'pendientes': SolicitudServicio.objects.filter(estado=SolicitudServicio.Estado.PENDIENTE).count(),
+                'resenas': Resena.objects.count(),
+            },
+            'crecimiento': [{'mes': item['mes'].strftime('%Y-%m'), 'trabajador': item['es_trabajador'], 'total': item['total']} for item in crecimiento],
+            'auditoria': [{'fecha': item.action_time, 'administrador': item.user.email if item.user_id else 'Cuenta eliminada', 'usuario': item.object_repr, 'cambio': item.get_change_message()} for item in auditoria],
+            'usuarios': list(usuarios),
+            'perfiles': [{
+                'id': perfil.id,
+                'usuario_id': perfil.usuario_id,
+                'nombre': f'{perfil.usuario.first_name} {perfil.usuario.last_name}'.strip() or perfil.usuario.email,
+                'email': perfil.usuario.email,
+                'oficio': perfil.oficio,
+                'categoria': perfil.get_categoria_display(),
+                'ubicacion': perfil.ubicacion,
+                'activo': perfil.usuario.is_active,
+                'foto': request.build_absolute_uri(perfil.foto_perfil.url) if perfil.foto_perfil else None,
+            } for perfil in perfiles],
+            'solicitudes': [{
+                'id': solicitud.id,
+                'servicio': solicitud.servicio,
+                'cliente': solicitud.cliente.email,
+                'profesional': solicitud.profesional.usuario.email,
+                'estado': solicitud.get_estado_display(),
+                'creado': solicitud.creado,
+            } for solicitud in solicitudes],
+        })
+
+    def patch(self, request, usuario_id=None):
+        if usuario_id is None:
+            return Response({'detail': 'Indica la cuenta que quieres actualizar.'}, status=status.HTTP_400_BAD_REQUEST)
+        usuario = get_object_or_404(Usuario, pk=usuario_id)
+        activo = request.data.get('is_active')
+        datos_perfil = request.data.get('perfil')
+        if activo is None and datos_perfil is None:
+            return Response({'detail': 'Envía el estado de cuenta o los datos del perfil.'}, status=status.HTTP_400_BAD_REQUEST)
+        if activo is not None and type(activo) is not bool:
+            return Response({'detail': 'is_active debe ser verdadero o falso.'}, status=status.HTTP_400_BAD_REQUEST)
+        if usuario.pk == request.user.pk and activo is False:
+            return Response({'detail': 'No puedes suspender tu propia cuenta administrativa.'}, status=status.HTTP_400_BAD_REQUEST)
+        if usuario.is_superuser and not request.user.is_superuser:
+            raise PermissionDenied('Solo un superadministrador puede cambiar una cuenta superadministradora.')
+        serializer = None
+        if datos_perfil is not None:
+            if not usuario.es_trabajador:
+                return Response({'detail': 'Esta cuenta no tiene perfil profesional.'}, status=status.HTTP_400_BAD_REQUEST)
+            perfil = get_object_or_404(PerfilProfesional, usuario=usuario)
+            serializer = PerfilProfesionalSerializer(perfil, data=datos_perfil, partial=True)
+            serializer.is_valid(raise_exception=True)
+
+        cambios = []
+        with transaction.atomic():
+            if activo is not None:
+                usuario.is_active = activo
+                usuario.save(update_fields=['is_active'])
+                cambios.append('Cuenta ' + ('reactivada' if activo else 'suspendida'))
+            if datos_perfil is not None:
+                serializer.save()
+                cambios.append('Perfil profesional actualizado')
+            LogEntry.objects.log_actions(
+                user_id=request.user.pk,
+                queryset=Usuario.objects.filter(pk=usuario.pk),
+                action_flag=CHANGE,
+                change_message='; '.join(cambios) + ' desde el panel de administración.',
+            )
+        return Response({'id': usuario.id, 'email': usuario.email, 'is_active': usuario.is_active, 'cambios': cambios})
 
 
 class MiPerfilProfesionalView(APIView):
@@ -162,6 +262,7 @@ class ListaProfesionalesView(generics.ListAPIView):
     def get_queryset(self):
         queryset = PerfilProfesional.objects.select_related('usuario').filter(
             usuario__es_trabajador=True,
+            usuario__is_active=True,
         )
         categoria = self.request.query_params.get('categoria', '').strip()
         ubicacion = self.request.query_params.get('ubicacion', '').strip()
@@ -188,6 +289,7 @@ class DetalleProfesionalPublicoView(generics.RetrieveAPIView):
     serializer_class = PerfilProfesionalPublicoSerializer
     queryset = PerfilProfesional.objects.select_related('usuario').filter(
         usuario__es_trabajador=True,
+        usuario__is_active=True,
     )
 
 
@@ -285,7 +387,7 @@ class ConversacionesView(APIView):
             qs = qs.filter(profesional__usuario=request.user)
         else:
             qs = qs.filter(cliente=request.user)
-        return Response(ConversacionSerializer(qs, many=True).data)
+        return Response(ConversacionSerializer(qs, many=True, context={'request': request}).data)
 
     def post(self, request):
         if request.user.es_trabajador:
@@ -294,7 +396,7 @@ class ConversacionesView(APIView):
         if perfil.usuario_id == request.user.id:
             raise PermissionDenied('No puedes iniciar una conversación contigo mismo.')
         conversacion, _ = Conversacion.objects.get_or_create(cliente=request.user, profesional=perfil)
-        return Response(ConversacionSerializer(conversacion).data, status=status.HTTP_200_OK)
+        return Response(ConversacionSerializer(conversacion, context={'request': request}).data, status=status.HTTP_200_OK)
 
 
 class MensajesChatView(APIView):
@@ -312,7 +414,7 @@ class MensajesChatView(APIView):
         conversacion = self._conversacion(request, pk)
         mensajes = conversacion.mensajes.all()
         mensajes.exclude(remitente=request.user).filter(leido=False).update(leido=True)
-        return Response(MensajeChatSerializer(mensajes, many=True).data)
+        return Response(MensajeChatSerializer(mensajes, many=True, context={'request': request}).data)
 
     def post(self, request, pk):
         conversacion = self._conversacion(request, pk)
@@ -329,7 +431,7 @@ class MensajesChatView(APIView):
             destino=Notificacion.Destino.CHAT,
             conversacion=conversacion,
         )
-        return Response(MensajeChatSerializer(mensaje).data, status=status.HTTP_201_CREATED)
+        return Response(MensajeChatSerializer(mensaje, context={'request': request}).data, status=status.HTTP_201_CREATED)
 
 
 class CambiarSolicitudServicioView(APIView):

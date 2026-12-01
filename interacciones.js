@@ -6,6 +6,7 @@ const API_TRABAJOS = API_USUARIOS + "perfil-profesional/trabajos/";
 const API_CONVERSACIONES = API_USUARIOS + "conversaciones/";
 let conversacionChatActiva = null;
 let ultimoConteoAvisos = null;
+let datosPanelAdmin = null;
 
 let profesionalParaSolicitud = null;
 
@@ -574,12 +575,183 @@ window.actualizarBotonesInteracciones = function (usuario) {
     const notificaciones = document.getElementById("btnNotificaciones");
     const chat = document.getElementById("btnChat");
     const perfilCliente = document.getElementById("btnPerfilCliente");
+    const admin = document.getElementById("btnAdminPanel");
     solicitudes.hidden = !usuario;
     notificaciones.hidden = !usuario;
     chat.hidden = !usuario;
     perfilCliente.hidden = !usuario || usuario.es_trabajador;
+    admin.hidden = !usuario || !usuario.is_staff;
     if (usuario) window.cargarContadorNotificaciones();
 };
+
+window.abrirPanelAdministracion = async function () {
+    if (!usuarioInteracciones()?.is_staff) { mostrarMensaje("No tienes permisos para abrir administración."); return; }
+    document.getElementById("adminPanelModal").classList.add("show");
+    await cargarPanelAdministracion();
+};
+
+window.cerrarPanelAdministracion = function () { document.getElementById("adminPanelModal").classList.remove("show"); };
+
+async function cargarPanelAdministracion() {
+    const feedback = document.getElementById("adminPanelFeedback");
+    feedback.textContent = "Cargando información…";
+    try {
+        const response = await solicitudAutenticada(API_USUARIOS + "administracion/");
+        const data = await response.json();
+        if (!response.ok) throw new Error(mensajeErrorApi(data, "No tienes permisos para ver el panel."));
+        datosPanelAdmin = data;
+        feedback.textContent = "";
+        renderizarResumenAdmin(data.resumen);
+        renderizarCrecimientoAdmin(data.crecimiento || []);
+        renderizarUsuariosAdmin(data.usuarios, data.perfiles);
+        renderizarSolicitudesAdmin(data.solicitudes);
+        renderizarAuditoriaAdmin(data.auditoria || []);
+    } catch (error) { feedback.textContent = error.message || "No se pudo conectar con el servidor."; }
+}
+
+function renderizarResumenAdmin(resumen) {
+    const contenedor = document.getElementById("adminSummary");
+    contenedor.replaceChildren();
+    [["Clientes", resumen.clientes], ["Trabajadores", resumen.profesionales], ["Solicitudes", resumen.solicitudes], ["Reseñas", resumen.resenas], ["Cuentas activas", resumen.activos], ["Suspendidas", resumen.suspendidos]].forEach(([label, value]) => {
+        const card = crearNodo("article", "admin-stat");
+        card.appendChild(crearNodo("strong", "", String(value)));
+        card.appendChild(crearNodo("span", "", label));
+        contenedor.appendChild(card);
+    });
+}
+
+function renderizarCrecimientoAdmin(series) {
+    const root = document.getElementById("adminGrowthChart");
+    root.replaceChildren();
+    const meses = [];
+    const hoy = new Date();
+    for (let i = 11; i >= 0; i--) {
+        const fecha = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+        meses.push(fecha.toISOString().slice(0, 7));
+    }
+    const resumen = new Map();
+    series.forEach((item) => {
+        const row = resumen.get(item.mes) || { clientes: 0, trabajadores: 0 };
+        if (item.trabajador) row.trabajadores += item.total;
+        else row.clientes += item.total;
+        resumen.set(item.mes, row);
+    });
+    const max = Math.max(1, ...meses.map((m) => { const v = resumen.get(m) || {}; return (v.clientes || 0) + (v.trabajadores || 0); }));
+    meses.forEach((mes) => {
+        const values = resumen.get(mes) || { clientes: 0, trabajadores: 0 };
+        const grupo = crearNodo("div", "admin-month");
+        const barra = crearNodo("div", "admin-month-bars");
+        barra.title = `${values.clientes} clientes, ${values.trabajadores} trabajadores`;
+        const clientes = crearNodo("span", "admin-bar-clients");
+        clientes.style.height = `${Math.max(values.clientes ? 4 : 0, values.clientes / max * 100)}%`;
+        const trabajadores = crearNodo("span", "admin-bar-workers");
+        trabajadores.style.height = `${Math.max(values.trabajadores ? 4 : 0, values.trabajadores / max * 100)}%`;
+        barra.append(clientes, trabajadores);
+        grupo.append(barra, crearNodo("small", "", new Date(`${mes}-01T12:00:00`).toLocaleDateString("es-CO", { month: "short" })));
+        root.appendChild(grupo);
+    });
+}
+
+function renderizarUsuariosAdmin(usuarios, perfiles) {
+    const host = document.getElementById("adminUsers");
+    const perfilPorUsuario = new Map(perfiles.map((p) => [p.usuario_id, p]));
+    const table = document.createElement("table");
+    table.className = "admin-table";
+    const head = document.createElement("thead");
+    const rowHead = document.createElement("tr");
+    ["Cuenta", "Tipo", "Perfil profesional", "Estado", "Acción"].forEach((label) => rowHead.appendChild(crearNodo("th", "", label)));
+    head.appendChild(rowHead); table.appendChild(head);
+    const body = document.createElement("tbody");
+    usuarios.forEach((user) => {
+        const perfil = perfilPorUsuario.get(user.id);
+        const row = document.createElement("tr");
+        row.dataset.search = [user.email, user.first_name, user.last_name, perfil?.oficio, perfil?.ubicacion].join(" ").toLowerCase();
+        const account = document.createElement("td");
+        account.appendChild(crearNodo("strong", "", [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email));
+        account.appendChild(crearNodo("small", "admin-muted", user.email)); row.appendChild(account);
+        row.appendChild(crearNodo("td", "", user.es_trabajador ? "Profesional" : "Cliente"));
+        const profileCell = document.createElement("td");
+        if (perfil) {
+            if (perfil.foto) { const img = document.createElement("img"); img.className = "admin-avatar"; img.src = urlMediaServiApp(perfil.foto); img.alt = ""; profileCell.appendChild(img); }
+            profileCell.appendChild(crearNodo("span", "", perfil.oficio + " · " + perfil.ubicacion));
+        } else profileCell.textContent = user.es_trabajador ? "Sin perfil" : "—";
+        row.appendChild(profileCell);
+        row.appendChild(crearNodo("td", "", user.is_active ? "Activo" : "Suspendido"));
+        const action = document.createElement("td");
+        if (perfil && !user.is_superuser) action.appendChild(botonAccionSolicitud("Editar perfil", "btn-secondary", () => editarPerfilAdmin(user.id, perfil)));
+        if (!user.is_staff) action.appendChild(botonAccionSolicitud(user.is_active ? "Suspender" : "Reactivar", user.is_active ? "btn-secondary" : "btn-primary", () => cambiarEstadoCuentaAdmin(user.id, !user.is_active)));
+        else if (!perfil) action.textContent = "Administración";
+        row.appendChild(action); body.appendChild(row);
+    });
+    table.appendChild(body); host.replaceChildren(table);
+}
+
+function renderizarSolicitudesAdmin(solicitudes) {
+    const host = document.getElementById("adminRequests");
+    const table = document.createElement("table"); table.className = "admin-table";
+    const head = document.createElement("thead"); const tr = document.createElement("tr");
+    ["Servicio", "Cliente", "Profesional", "Estado", "Fecha"].forEach((x) => tr.appendChild(crearNodo("th", "", x)));
+    head.appendChild(tr); table.appendChild(head);
+    const body = document.createElement("tbody");
+    solicitudes.forEach((s) => {
+        const row = document.createElement("tr");
+        [s.servicio, s.cliente, s.profesional, s.estado, new Date(s.creado).toLocaleDateString("es-CO")].forEach((x) => row.appendChild(crearNodo("td", "", String(x))));
+        body.appendChild(row);
+    });
+    table.appendChild(body);
+    host.replaceChildren(table);
+    if (!solicitudes.length) host.appendChild(crearNodo("p", "worker-empty", "Todavía no hay solicitudes."));
+}
+
+function renderizarAuditoriaAdmin(eventos) {
+    const host = document.getElementById("adminAudit");
+    if (!eventos.length) { host.replaceChildren(crearNodo("p", "worker-empty", "Aún no hay cambios administrativos registrados.")); return; }
+    const table = document.createElement("table"); table.className = "admin-table";
+    const head = document.createElement("thead"); const tr = document.createElement("tr");
+    ["Fecha", "Administrador", "Cuenta", "Cambio"].forEach((label) => tr.appendChild(crearNodo("th", "", label)));
+    head.appendChild(tr); table.appendChild(head);
+    const body = document.createElement("tbody");
+    eventos.forEach((item) => {
+        const row = document.createElement("tr");
+        [new Date(item.fecha).toLocaleString("es-CO"), item.administrador, item.usuario, item.cambio].forEach((value) => row.appendChild(crearNodo("td", "", value)));
+        body.appendChild(row);
+    });
+    table.appendChild(body); host.replaceChildren(table);
+}
+
+window.filtrarAdminUsuarios = function () {
+    const query = document.getElementById("adminSearch").value.trim().toLowerCase();
+    document.querySelectorAll("#adminUsers tbody tr").forEach((row) => { row.hidden = !row.dataset.search.includes(query); });
+};
+
+async function cambiarEstadoCuentaAdmin(id, isActive) {
+    const action = isActive ? "reactivar" : "suspender";
+    if (!window.confirm("¿Quieres " + action + " esta cuenta?")) return;
+    try {
+        const response = await solicitudAutenticada(API_USUARIOS + "administracion/usuarios/" + id + "/", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: isActive }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(mensajeErrorApi(data, "No se pudo actualizar la cuenta."));
+        mostrarMensaje("Cuenta " + (isActive ? "reactivada." : "suspendida."));
+        await cargarPanelAdministracion();
+    } catch (error) { document.getElementById("adminPanelFeedback").textContent = error.message || "No se pudo conectar con el servidor."; }
+}
+
+async function editarPerfilAdmin(usuarioId, perfil) {
+    const oficio = window.prompt("Oficio del profesional:", perfil.oficio);
+    if (oficio === null) return;
+    const ubicacion = window.prompt("Ubicación:", perfil.ubicacion);
+    if (ubicacion === null) return;
+    try {
+        const response = await solicitudAutenticada(API_USUARIOS + "administracion/usuarios/" + usuarioId + "/", {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ perfil: { oficio: oficio.trim(), ubicacion: ubicacion.trim() } })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(mensajeErrorApi(result, "No se pudo actualizar el perfil."));
+        mostrarMensaje("Perfil profesional actualizado.");
+        await cargarPanelAdministracion();
+    } catch (error) { document.getElementById("adminPanelFeedback").textContent = error.message; }
+}
 
 window.abrirPerfilCliente = async function () {
     document.getElementById("clientProfileModal").classList.add("show");
@@ -642,7 +814,7 @@ document.addEventListener("DOMContentLoaded", function () {
         preview.hidden = false;
     });
 
-    ["requestModal", "dashboardModal", "notificationsModal", "reviewModal", "chatModal", "clientProfileModal"].forEach((id) => {
+    ["requestModal", "dashboardModal", "notificationsModal", "reviewModal", "chatModal", "clientProfileModal", "adminPanelModal"].forEach((id) => {
         const modal = document.getElementById(id);
         modal?.addEventListener("click", (event) => {
             if (event.target === modal) modal.classList.remove("show");

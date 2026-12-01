@@ -58,10 +58,25 @@ class RegistroUsuarioSerializer(serializers.ModelSerializer):
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
+    foto_perfil = serializers.ImageField(required=False, allow_null=True)
+
     class Meta:
         model = Usuario
-        fields = ['id', 'email', 'first_name', 'last_name', 'telefono', 'es_trabajador', 'foto_perfil']
-        read_only_fields = ['id', 'email', 'es_trabajador']
+        fields = ['id', 'email', 'first_name', 'last_name', 'telefono', 'es_trabajador', 'foto_perfil', 'is_staff', 'is_active']
+        read_only_fields = ['id', 'email', 'es_trabajador', 'is_staff', 'is_active']
+
+    def validate_foto_perfil(self, value):
+        if value and value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError('La foto no puede superar 5 MB.')
+        return value
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        url = data.get('foto_perfil')
+        request = self.context.get('request')
+        if url and request:
+            data['foto_perfil'] = request.build_absolute_uri(url)
+        return data
 
     def validate_foto_perfil(self, value):
         if value and value.size > 5 * 1024 * 1024:
@@ -230,8 +245,8 @@ class ConversacionSerializer(serializers.ModelSerializer):
     profesional_nombre = serializers.SerializerMethodField()
     cliente_nombre = serializers.SerializerMethodField()
     perfil_id = serializers.IntegerField(source='profesional_id', read_only=True)
-    foto_profesional = serializers.ImageField(source='profesional.foto_perfil', read_only=True)
-    foto_cliente = serializers.ImageField(source='cliente.foto_perfil', read_only=True)
+    foto_profesional = serializers.SerializerMethodField()
+    foto_cliente = serializers.SerializerMethodField()
 
     class Meta:
         model = Conversacion
@@ -245,6 +260,22 @@ class ConversacionSerializer(serializers.ModelSerializer):
     def get_cliente_nombre(self, obj):
         nombre = f'{obj.cliente.first_name} {obj.cliente.last_name}'.strip()
         return nombre or 'Cliente ServiApp'
+
+    def _foto_url(self, archivo):
+        if not archivo:
+            return None
+        try:
+            url = archivo.url
+        except (ValueError, OSError):
+            return None
+        request = self.context.get('request')
+        return request.build_absolute_uri(url) if request else url
+
+    def get_foto_profesional(self, obj):
+        return self._foto_url(obj.profesional.foto_perfil)
+
+    def get_foto_cliente(self, obj):
+        return self._foto_url(obj.cliente.foto_perfil)
 
 
 class MensajeChatSerializer(serializers.ModelSerializer):
@@ -267,10 +298,19 @@ class MensajeChatSerializer(serializers.ModelSerializer):
         return nombre or 'Usuario ServiApp'
 
     def get_remitente_foto(self, obj):
+        request = self.context.get('request')
         if obj.remitente.es_trabajador:
             perfil = getattr(obj.remitente, 'perfil_profesional', None)
-            return perfil.foto_perfil.url if perfil and perfil.foto_perfil else None
-        return obj.remitente.foto_perfil.url if obj.remitente.foto_perfil else None
+            foto = perfil.foto_perfil if perfil else None
+        else:
+            foto = obj.remitente.foto_perfil
+        if not foto:
+            return None
+        try:
+            url = foto.url
+        except (ValueError, OSError):
+            return None
+        return request.build_absolute_uri(url) if request else url
 
 
 class PerfilProfesionalPublicoSerializer(serializers.ModelSerializer):

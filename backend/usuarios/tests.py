@@ -12,6 +12,7 @@ from .models import (
     PerfilProfesional,
     PuntuacionArcade,
     PreferenciaNotificacion,
+    Resena,
     SolicitudServicio,
     Usuario,
 )
@@ -438,3 +439,108 @@ class ChatDirectoTests(TestCase):
         self.api.force_authenticate(user=self.ajeno)
         prohibida = self.api.get(f'/api/usuarios/conversaciones/{conversacion_id}/mensajes/')
         self.assertEqual(prohibida.status_code, 403)
+
+
+class PanelAdministracionTests(TestCase):
+    def setUp(self):
+        self.admin = Usuario.objects.create_superuser(email='admin-panel@example.com', password='ClaveSegura!2026', first_name='Admin', last_name='ServiApp')
+        self.staff = Usuario.objects.create_user(email='staff-panel@example.com', password='ClaveSegura!2026', is_staff=True)
+        self.cliente = Usuario.objects.create_user(email='cliente-panel@example.com', password='ClaveSegura!2026')
+        self.pro = Usuario.objects.create_user(email='pro-panel@example.com', password='ClaveSegura!2026', es_trabajador=True)
+        self.perfil = PerfilProfesional.objects.create(
+            usuario=self.pro, categoria='hogar', oficio='Electricista', servicios='Instalaciones',
+            descripcion='Servicio residencial', ubicacion='Bogotá', disponibilidad='Lunes a viernes',
+        )
+        self.api = APIClient()
+        self.url = '/api/usuarios/administracion/'
+
+    def test_admin_ve_estadisticas_y_suspenda_cuenta(self):
+        self.api.force_authenticate(user=self.admin)
+        panel = self.api.get(self.url)
+        self.assertEqual(panel.status_code, 200)
+        self.assertEqual(panel.data['resumen']['clientes'], 3)
+        self.assertEqual(panel.data['resumen']['profesionales'], 1)
+        self.assertIn('crecimiento', panel.data)
+        respuesta = self.api.patch(f'{self.url}usuarios/{self.pro.id}/', {'is_active': False}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.pro.refresh_from_db()
+        self.assertFalse(self.pro.is_active)
+
+    def test_cuenta_normal_no_puede_consultar_o_modificar_el_panel(self):
+        self.api.force_authenticate(user=self.cliente)
+        panel = self.api.get(self.url)
+        cambio = self.api.patch(f'{self.url}usuarios/{self.pro.id}/', {'is_active': False}, format='json')
+        self.assertEqual(panel.status_code, 403)
+        self.assertEqual(cambio.status_code, 403)
+
+    def test_admin_edita_perfil_y_se_registra_cambio(self):
+        self.api.force_authenticate(user=self.admin)
+        respuesta = self.api.patch(
+            f'{self.url}usuarios/{self.pro.id}/',
+            {'perfil': {'oficio': 'Técnico eléctrico'}}, format='json',
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.perfil.refresh_from_db()
+        self.assertEqual(self.perfil.oficio, 'Técnico eléctrico')
+        self.assertIn('auditoria', self.api.get(self.url).data)
+
+
+class ResenasReputacionTests(TestCase):
+    def setUp(self):
+        self.cliente = Usuario.objects.create_user(email='review-client@example.com', password='ClaveSegura!2026', first_name='María', last_name='Torres')
+        self.otro_cliente = Usuario.objects.create_user(email='review-other@example.com', password='ClaveSegura!2026')
+        self.pro = Usuario.objects.create_user(email='review-pro@example.com', password='ClaveSegura!2026', es_trabajador=True, first_name='Luis')
+        self.perfil = PerfilProfesional.objects.create(
+            usuario=self.pro, categoria='hogar', oficio='Plomero', servicios='Reparaciones',
+            descripcion='Plomería residencial', ubicacion='Bogotá', disponibilidad='Todos los días',
+        )
+        self.completada = SolicitudServicio.objects.create(
+            cliente=self.cliente, profesional=self.perfil, servicio='Reparar tubería',
+            descripcion='Fuga de agua', ubicacion='Bogotá',
+            fecha_solicitada=timezone.now() + timedelta(days=1), estado=SolicitudServicio.Estado.COMPLETADA,
+        )
+        self.pendiente = SolicitudServicio.objects.create(
+            cliente=self.cliente, profesional=self.perfil, servicio='Instalar grifo',
+            descripcion='Instalación', ubicacion='Bogotá',
+            fecha_solicitada=timezone.now() + timedelta(days=2), estado=SolicitudServicio.Estado.PENDIENTE,
+        )
+        self.api = APIClient()
+        self.url = '/api/usuarios/resenas/'
+
+    def test_cliente_puede_reseñar_solo_su_solicitud_completada_y_recibe_reputacion(self):
+        self.api.force_authenticate(user=self.cliente)
+        respuesta = self.api.post(self.url, {
+            'solicitud': self.completada.id, 'calificacion': 5, 'comentario': 'Excelente servicio.'
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 201)
+        self.assertEqual(Resena.objects.count(), 1)
+        aviso = Notificacion.objects.get(usuario=self.pro, tipo=Notificacion.Tipo.NUEVA_RESENA)
+        self.assertEqual(aviso.solicitud_id, self.completada.id)
+
+        duplicada = self.api.post(self.url, {
+            'solicitud': self.completada.id, 'calificacion': 4, 'comentario': 'Otra opinión'
+        }, format='json')
+        pendiente = self.api.post(self.url, {
+            'solicitud': self.pendiente.id, 'calificacion': 4
+        }, format='json')
+        self.assertEqual(duplicada.status_code, 400)
+        self.assertEqual(pendiente.status_code, 400)
+
+        publico = self.api.get(f'/api/usuarios/profesionales/{self.perfil.id}/')
+        self.assertEqual(publico.status_code, 200)
+        self.assertEqual(publico.data['promedio_calificacion'], 5.0)
+        self.assertEqual(publico.data['cantidad_resenas'], 1)
+        self.assertEqual(len(publico.data['resenas']), 1)
+
+    def test_bloquea_profesional_terceros_y_calificacion_fuera_de_rango(self):
+        self.api.force_authenticate(user=self.otro_cliente)
+        ajena = self.api.post(self.url, {'solicitud': self.completada.id, 'calificacion': 5}, format='json')
+        self.assertEqual(ajena.status_code, 403)
+
+        self.api.force_authenticate(user=self.pro)
+        profesional = self.api.post(self.url, {'solicitud': self.completada.id, 'calificacion': 5}, format='json')
+        self.assertEqual(profesional.status_code, 403)
+
+        self.api.force_authenticate(user=self.cliente)
+        fuera_rango = self.api.post(self.url, {'solicitud': self.completada.id, 'calificacion': 6}, format='json')
+        self.assertEqual(fuera_rango.status_code, 400)

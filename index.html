@@ -53,6 +53,7 @@
             Notificaciones <span id="notificationCount" class="notification-count" hidden>0</span>
         </button>
         <button class="btn btn-secondary" id="btnChat" type="button" hidden onclick="abrirBandejaChat()">Mensajes</button>
+        <button class="btn btn-secondary" id="btnAdminPanel" type="button" hidden onclick="abrirPanelAdministracion()">Administración</button>
 
     </nav>
 
@@ -845,6 +846,20 @@
                     </form>
                 </section>
             </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="adminPanelModal">
+        <div class="auth-modal app-panel-modal admin-panel-modal">
+            <button class="close-modal" type="button" onclick="cerrarPanelAdministracion()">×</button>
+            <div class="admin-panel-heading"><span class="badge">GESTIÓN SERVIAPP</span><h2>Panel de administración</h2><p>Gestiona cuentas, perfiles profesionales y solicitudes.</p></div>
+            <p id="adminPanelFeedback" class="profile-feedback" aria-live="polite"></p>
+            <p class="admin-scope-note">Los reportes y disputas aún no están implementados en ServiApp; aquí puedes revisar la actividad existente.</p>
+            <div id="adminSummary" class="admin-summary"></div>
+            <section class="admin-section"><h3>Crecimiento de cuentas · últimos 12 meses</h3><div id="adminGrowthChart" class="admin-growth-chart"></div></section>
+            <section class="admin-section"><h3>Usuarios y perfiles</h3><input id="adminSearch" type="search" placeholder="Buscar por nombre, correo u oficio" oninput="filtrarAdminUsuarios()"><div id="adminUsers" class="admin-table-wrap"></div></section>
+            <section class="admin-section"><h3>Solicitudes recientes</h3><div id="adminRequests" class="admin-table-wrap"></div></section>
+            <section class="admin-section"><h3>Registro de cambios administrativos</h3><div id="adminAudit" class="admin-table-wrap"></div></section>
         </div>
     </div>
 
