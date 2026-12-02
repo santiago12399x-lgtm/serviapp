@@ -787,6 +787,8 @@
 
             <button id="perfilBtnSolicitar" class="btn btn-secondary auth-button" type="button">Solicitar servicio</button>
 
+            <button id="perfilBtnCalificar" class="btn btn-secondary auth-button" type="button">Calificar profesional</button>
+
             <button
                 id="perfilBtnContactar"
                 class="btn btn-primary auth-button">
@@ -899,9 +901,9 @@
     <div class="modal-overlay" id="reviewModal">
         <div class="auth-modal app-panel-modal">
             <button class="close-modal" type="button" onclick="cerrarResena()">×</button>
-            <h2>Califica el servicio</h2>
+            <h2>Califica al profesional</h2>
             <form id="reviewForm" onsubmit="enviarResena(event)">
-                <input id="reviewRequestId" type="hidden">
+                <input id="reviewProfessionalId" type="hidden">
                 <span class="review-rating-label">Calificación</span>
                 <div class="star-rating-picker" role="group" aria-label="Selecciona de una a cinco estrellas">
                     <button class="rating-star-button" type="button" aria-label="1 estrella: Malo" aria-pressed="false" onclick="seleccionarCalificacion(1)">☆</button>

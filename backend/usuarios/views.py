@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db import IntegrityError
 from django.db.models import Q, Count
 from django.shortcuts import get_object_or_404
 from django.db.models import Max
@@ -27,6 +28,7 @@ from .models import (
     SolicitudServicio,
     TrabajoProfesional,
     Usuario,
+    ValoracionProfesional,
 )
 from .serializers import (
     CasoSolicitudSerializer,
@@ -34,6 +36,7 @@ from .serializers import (
     ConversacionSerializer,
     MensajeChatSerializer,
     CrearResenaSerializer,
+    CrearValoracionProfesionalSerializer,
     LoginTokenObtainPairSerializer,
     NotificacionSerializer,
     PuntuacionArcadeSerializer,
@@ -147,7 +150,7 @@ class PanelAdministracionView(APIView):
                 'perfiles': perfiles.count(),
                 'solicitudes': SolicitudServicio.objects.count(),
                 'pendientes': SolicitudServicio.objects.filter(estado=SolicitudServicio.Estado.PENDIENTE).count(),
-                'resenas': Resena.objects.count(),
+                'resenas': Resena.objects.count() + ValoracionProfesional.objects.count(),
                 'casos_abiertos': CasoSolicitud.objects.filter(estado__in=[CasoSolicitud.Estado.ABIERTO, CasoSolicitud.Estado.EN_REVISION]).count(),
             },
             'crecimiento': [{'mes': item['mes'].strftime('%Y-%m'), 'trabajador': item['es_trabajador'], 'total': item['total']} for item in crecimiento],
@@ -563,6 +566,9 @@ class CrearResenaView(APIView):
     def post(self, request):
         if request.user.es_trabajador:
             raise PermissionDenied('Solo los clientes pueden dejar reseñas.')
+        if 'profesional' in request.data:
+            return self._crear_valoracion_directa(request)
+
         serializer = CrearResenaSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         solicitud = serializer.validated_data['solicitud']
@@ -585,6 +591,41 @@ class CrearResenaView(APIView):
             )
         return Response(
             CrearResenaSerializer(resena).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    def _crear_valoracion_directa(self, request):
+        serializer = CrearValoracionProfesionalSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        perfil = serializer.validated_data['profesional']
+        if perfil.usuario_id == request.user.id:
+            raise PermissionDenied('No puedes calificar tu propio perfil.')
+        if not perfil.usuario.es_trabajador or not perfil.usuario.is_active:
+            raise PermissionDenied('Solo puedes calificar un perfil profesional activo.')
+        if Resena.objects.filter(
+            solicitud__cliente=request.user, solicitud__profesional=perfil,
+        ).exists() or ValoracionProfesional.objects.filter(cliente=request.user, profesional=perfil).exists():
+            return Response(
+                {'detail': 'Ya calificaste a este profesional.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            with transaction.atomic():
+                valoracion = serializer.save(cliente=request.user)
+                crear_notificacion(
+                    usuario=perfil.usuario,
+                    tipo=Notificacion.Tipo.NUEVA_RESENA,
+                    titulo='Nueva calificación',
+                    mensaje=f'{request.user.first_name or "Un cliente"} calificó tu perfil.',
+                )
+        except IntegrityError:
+            return Response(
+                {'detail': 'Ya calificaste a este profesional.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            CrearValoracionProfesionalSerializer(valoracion).data,
             status=status.HTTP_201_CREATED,
         )
 

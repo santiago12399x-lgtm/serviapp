@@ -224,7 +224,7 @@ function crearTarjetaSolicitud(solicitud, esProfesional, casos = []) {
     } else if (!esProfesional && ["pendiente", "aceptada"].includes(solicitud.estado)) {
         acciones.appendChild(botonAccionSolicitud("Cancelar solicitud", "btn-secondary", () => cambiarEstadoSolicitud(solicitud.id, "cancelada")));
     } else if (!esProfesional && solicitud.estado === "completada" && !solicitud.resena_publicada) {
-        acciones.appendChild(botonAccionSolicitud("Calificar servicio", "btn-primary", () => abrirFormularioResena(solicitud.id)));
+        acciones.appendChild(botonAccionSolicitud("Calificar profesional", "btn-primary", () => abrirFormularioResena(solicitud.profesional)));
     }
 
     if (acciones.childElementCount) tarjeta.appendChild(acciones);
@@ -284,13 +284,22 @@ async function cambiarEstadoSolicitud(id, estado) {
     }
 }
 
-function abrirFormularioResena(solicitudId) {
+window.abrirFormularioResena = function (profesionalId) {
+    const usuario = usuarioInteracciones();
+    if (!usuario) {
+        abrirLogin();
+        return;
+    }
+    if (usuario.es_trabajador) {
+        mostrarMensaje("Solo las cuentas de cliente pueden calificar profesionales.");
+        return;
+    }
     document.getElementById("reviewForm").reset();
-    document.getElementById("reviewRequestId").value = solicitudId;
+    document.getElementById("reviewProfessionalId").value = profesionalId;
     window.seleccionarCalificacion(0);
     document.getElementById("reviewFeedback").textContent = "";
     document.getElementById("reviewModal").classList.add("show");
-}
+};
 
 window.seleccionarCalificacion = function (calificacion) {
     const valor = Math.max(0, Math.min(5, Number(calificacion) || 0));
@@ -327,17 +336,21 @@ window.enviarResena = async function (event) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                solicitud: document.getElementById("reviewRequestId").value,
+                profesional: document.getElementById("reviewProfessionalId").value,
                 calificacion: calificacion,
                 comentario: document.getElementById("reviewComment").value.trim()
             })
         });
         const resultado = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok) throw new Error(mensajeErrorApi(resultado, "No se pudo publicar la reseña."));
+        const profesionalId = document.getElementById("reviewProfessionalId").value;
         window.cerrarResena();
         await cargarSolicitudes();
         await cargarContadorNotificaciones();
-        mostrarMensaje("Gracias por compartir tu opinión.");
+        if (document.getElementById("profileModal").classList.contains("show")) {
+            await window.verPerfilTrabajador(profesionalId);
+        }
+        mostrarMensaje("Gracias por compartir tu opinión sobre el profesional.");
     } catch (error) {
         console.error(error);
         feedback.textContent = error.message || "No se pudo conectar con el servidor.";

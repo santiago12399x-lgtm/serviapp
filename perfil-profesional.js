@@ -337,7 +337,7 @@ window.buscarTrabajadoresCercanos = async function () {
 
 window.verPerfilTrabajador = async function (id) {
     try {
-        const respuesta = await fetch(API_PROFESIONALES + encodeURIComponent(id) + "/");
+        const respuesta = await solicitudAutenticada(API_PROFESIONALES + encodeURIComponent(id) + "/");
         if (!respuesta.ok) throw new Error("No se pudo consultar el perfil.");
         const perfil = await respuesta.json();
         document.getElementById("perfilIcono").textContent = ICONOS_CATEGORIA[perfil.categoria] || "🛠️";
@@ -382,6 +382,11 @@ window.verPerfilTrabajador = async function (id) {
         const boton = document.getElementById("perfilBtnContactar");
         boton.onclick = () => abrirChatConProfesional(perfil.id);
         document.getElementById("perfilBtnSolicitar").onclick = () => solicitarServicioDesdePerfil(perfil.id, perfil.nombre, perfil.oficio);
+        const botonCalificar = document.getElementById("perfilBtnCalificar");
+        botonCalificar.hidden = Boolean(usuarioActualServiApp()?.es_trabajador);
+        botonCalificar.disabled = Boolean(perfil.ya_califique);
+        botonCalificar.textContent = perfil.ya_califique ? "Ya calificaste a este profesional" : "Calificar profesional";
+        botonCalificar.onclick = () => window.abrirFormularioResena(perfil.id);
         document.getElementById("profileModal").classList.add("show");
     } catch (error) {
         console.error(error);

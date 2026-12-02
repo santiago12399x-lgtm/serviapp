@@ -13,6 +13,7 @@ from .models import (
     SolicitudServicio,
     TrabajoProfesional,
     Usuario,
+    ValoracionProfesional,
 )
 
 
@@ -72,6 +73,13 @@ class SolicitudServicioAdmin(admin.ModelAdmin):
 class ResenaAdmin(admin.ModelAdmin):
     list_display = ('solicitud', 'calificacion', 'creado')
     list_filter = ('calificacion',)
+
+
+@admin.register(ValoracionProfesional)
+class ValoracionProfesionalAdmin(admin.ModelAdmin):
+    list_display = ('profesional', 'cliente', 'calificacion', 'creado')
+    list_filter = ('calificacion', 'creado')
+    search_fields = ('profesional__oficio', 'profesional__usuario__email', 'cliente__email', 'comentario')
 
 
 @admin.register(Notificacion)

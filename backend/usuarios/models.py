@@ -227,6 +227,23 @@ class Resena(models.Model):
         return f'{self.calificacion}/5 - {self.solicitud.servicio}'
 
 
+class ValoracionProfesional(models.Model):
+    cliente = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='valoraciones_profesionales')
+    profesional = models.ForeignKey(PerfilProfesional, on_delete=models.CASCADE, related_name='valoraciones')
+    calificacion = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    comentario = models.TextField(max_length=1000, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['cliente', 'profesional'], name='valoracion_cliente_profesional_unica'),
+        ]
+
+    def __str__(self):
+        return f'{self.calificacion}/5 - {self.profesional.oficio}'
+
+
 class Notificacion(models.Model):
     class Tipo(models.TextChoices):
         NUEVA_SOLICITUD = 'nueva_solicitud', 'Nueva solicitud'

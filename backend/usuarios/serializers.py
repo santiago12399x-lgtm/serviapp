@@ -13,6 +13,7 @@ from .models import (
     SolicitudServicio,
     TrabajoProfesional,
     Usuario,
+    ValoracionProfesional,
 )
 
 
@@ -187,6 +188,18 @@ class ResenaPublicaSerializer(serializers.ModelSerializer):
         return nombre or 'Cliente ServiApp'
 
 
+class ValoracionProfesionalPublicaSerializer(serializers.ModelSerializer):
+    cliente = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ValoracionProfesional
+        fields = ['id', 'cliente', 'calificacion', 'comentario', 'creado']
+
+    def get_cliente(self, obj):
+        nombre = f'{obj.cliente.first_name} {obj.cliente.last_name}'.strip()
+        return nombre or 'Cliente ServiApp'
+
+
 class SolicitudServicioSerializer(serializers.ModelSerializer):
     cliente_nombre = serializers.SerializerMethodField()
     profesional_nombre = serializers.SerializerMethodField()
@@ -215,7 +228,11 @@ class SolicitudServicioSerializer(serializers.ModelSerializer):
         return nombre or 'Profesional ServiApp'
 
     def get_resena_publicada(self, obj):
-        return Resena.objects.filter(solicitud=obj).exists()
+        return Resena.objects.filter(
+            solicitud__cliente=obj.cliente, solicitud__profesional=obj.profesional,
+        ).exists() or ValoracionProfesional.objects.filter(
+            cliente=obj.cliente, profesional=obj.profesional,
+        ).exists()
 
     def validate_fecha_solicitada(self, value):
         if value <= timezone.now():
@@ -281,6 +298,20 @@ class CrearResenaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Resena
         fields = ['id', 'solicitud', 'calificacion', 'comentario', 'creado']
+        read_only_fields = ['id', 'creado']
+
+    def validate_calificacion(self, value):
+        if value < 1 or value > 5:
+            raise serializers.ValidationError('La calificación debe estar entre 1 y 5 estrellas.')
+        return value
+
+
+class CrearValoracionProfesionalSerializer(serializers.ModelSerializer):
+    profesional = serializers.PrimaryKeyRelatedField(queryset=PerfilProfesional.objects.all())
+
+    class Meta:
+        model = ValoracionProfesional
+        fields = ['id', 'profesional', 'calificacion', 'comentario', 'creado']
         read_only_fields = ['id', 'creado']
 
     def validate_calificacion(self, value):
@@ -376,6 +407,7 @@ class PerfilProfesionalPublicoSerializer(serializers.ModelSerializer):
     trabajos = TrabajoProfesionalSerializer(many=True, read_only=True)
     promedio_calificacion = serializers.SerializerMethodField()
     cantidad_resenas = serializers.SerializerMethodField()
+    ya_califique = serializers.SerializerMethodField()
 
     class Meta:
         model = PerfilProfesional
@@ -399,6 +431,7 @@ class PerfilProfesionalPublicoSerializer(serializers.ModelSerializer):
             'resenas',
             'promedio_calificacion',
             'cantidad_resenas',
+            'ya_califique',
         ]
 
     def get_nombre(self, obj):
@@ -417,16 +450,31 @@ class PerfilProfesionalPublicoSerializer(serializers.ModelSerializer):
         ).select_related('solicitud__cliente').order_by('-creado')
 
     def get_resenas(self, obj):
-        return ResenaPublicaSerializer(
-            self._resenas_queryset(obj)[:10],
-            many=True,
-            context=self.context,
-        ).data
+        resenas_servicio = list(ResenaPublicaSerializer(
+            self._resenas_queryset(obj)[:10], many=True, context=self.context,
+        ).data)
+        valoraciones_directas = list(ValoracionProfesionalPublicaSerializer(
+            ValoracionProfesional.objects.filter(profesional=obj).select_related('cliente')[:10],
+            many=True, context=self.context,
+        ).data)
+        return sorted(resenas_servicio + valoraciones_directas, key=lambda item: item['creado'], reverse=True)[:10]
 
     def get_promedio_calificacion(self, obj):
-        from django.db.models import Avg
-        promedio = self._resenas_queryset(obj).aggregate(promedio=Avg('calificacion'))['promedio']
-        return round(promedio, 1) if promedio is not None else None
+        from django.db.models import Sum
+        servicio = self._resenas_queryset(obj).aggregate(suma=Sum('calificacion'))['suma'] or 0
+        directa = ValoracionProfesional.objects.filter(profesional=obj).aggregate(suma=Sum('calificacion'))['suma'] or 0
+        cantidad = self.get_cantidad_resenas(obj)
+        return round((servicio + directa) / cantidad, 1) if cantidad else None
 
     def get_cantidad_resenas(self, obj):
-        return self._resenas_queryset(obj).count()
+        return self._resenas_queryset(obj).count() + ValoracionProfesional.objects.filter(profesional=obj).count()
+
+    def get_ya_califique(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated or request.user.es_trabajador:
+            return False
+        return ValoracionProfesional.objects.filter(
+            cliente=request.user, profesional=obj,
+        ).exists() or Resena.objects.filter(
+            solicitud__cliente=request.user, solicitud__profesional=obj,
+        ).exists()

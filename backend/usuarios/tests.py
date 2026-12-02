@@ -17,6 +17,7 @@ from .models import (
     Resena,
     SolicitudServicio,
     Usuario,
+    ValoracionProfesional,
 )
 
 
@@ -610,3 +611,56 @@ class ResenasReputacionTests(TestCase):
         self.api.force_authenticate(user=self.cliente)
         fuera_rango = self.api.post(self.url, {'solicitud': self.completada.id, 'calificacion': 6}, format='json')
         self.assertEqual(fuera_rango.status_code, 400)
+
+    def test_cliente_puede_calificar_directamente_sin_solicitud(self):
+        self.api.force_authenticate(user=self.cliente)
+        legacy = self.api.post(self.url, {
+            'solicitud': self.completada.id, 'calificacion': 5,
+            'comentario': 'Buen servicio solicitado.',
+        }, format='json')
+        self.assertEqual(legacy.status_code, 201)
+
+        self.api.force_authenticate(user=self.otro_cliente)
+        respuesta = self.api.post(self.url, {
+            'profesional': self.perfil.id, 'calificacion': 4,
+            'comentario': 'Muy buen trabajo.',
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 201)
+        self.assertEqual(ValoracionProfesional.objects.count(), 1)
+        self.assertEqual(Resena.objects.count(), 1)
+        self.assertTrue(Notificacion.objects.filter(
+            usuario=self.pro, tipo=Notificacion.Tipo.NUEVA_RESENA, solicitud__isnull=True,
+        ).exists())
+
+        publico = self.api.get(f'/api/usuarios/profesionales/{self.perfil.id}/')
+        self.assertEqual(publico.status_code, 200)
+        self.assertEqual(publico.data['promedio_calificacion'], 4.5)
+        self.assertEqual(publico.data['cantidad_resenas'], 2)
+        self.assertIn('Cliente ServiApp', [resena['cliente'] for resena in publico.data['resenas']])
+        self.assertTrue(publico.data['ya_califique'])
+
+    def test_no_permite_dos_calificaciones_directas_de_la_misma_persona(self):
+        self.api.force_authenticate(user=self.otro_cliente)
+        datos = {'profesional': self.perfil.id, 'calificacion': 5, 'comentario': 'Excelente.'}
+        self.assertEqual(self.api.post(self.url, datos, format='json').status_code, 201)
+        duplicada = self.api.post(self.url, datos, format='json')
+        self.assertEqual(duplicada.status_code, 400)
+        self.assertEqual(ValoracionProfesional.objects.count(), 1)
+
+    def test_no_permite_que_profesionales_califiquen_ni_autocalificacion(self):
+        self.api.force_authenticate(user=self.pro)
+        como_profesional = self.api.post(self.url, {
+            'profesional': self.perfil.id, 'calificacion': 5,
+        }, format='json')
+        self.assertEqual(como_profesional.status_code, 403)
+
+        self.api.force_authenticate(user=self.cliente)
+        perfil_propio = PerfilProfesional.objects.create(
+            usuario=self.cliente, categoria='hogar', oficio='Ayudante',
+            servicios='Apoyo', descripcion='Perfil de prueba', ubicacion='Bogotá',
+            disponibilidad='A convenir',
+        )
+        como_autor = self.api.post(self.url, {
+            'profesional': perfil_propio.id, 'calificacion': 5,
+        }, format='json')
+        self.assertEqual(como_autor.status_code, 403)
