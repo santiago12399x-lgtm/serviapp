@@ -1487,6 +1487,18 @@ footer {
     letter-spacing: 2px;
 }
 
+.review-rating-label { display: block; color: #3f5068; font-weight: 600; }
+.star-rating-picker { display: flex; align-items: center; gap: 5px; margin: 8px 0 0; }
+.rating-star-button { border: 0; padding: 0 2px; background: transparent; color: #cbd5e1; cursor: pointer; font-size: 2.5rem; line-height: 1.1; transition: color .15s ease, transform .15s ease; }
+.rating-star-button.selected, .rating-star-button:hover { color: #e9a51a; }
+.rating-star-button:hover { transform: translateY(-2px) scale(1.08); }
+.rating-star-button:focus-visible { border-radius: 7px; outline: 3px solid #8bb5f7; outline-offset: 2px; }
+.review-rating-feedback { min-height: 22px; margin: 4px 0 14px; color: #64748b; font-size: 14px; }
+.rating-summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.review-star-icons { color: #e9a51a; letter-spacing: 2px; white-space: nowrap; }
+.rating-summary-text { color: #56677d; letter-spacing: normal; }
+.rating-summary-compact { gap: 4px 7px; font-size: 14px; }
+
 .dashboard-item-actions {
     display: flex;
     flex-wrap: wrap;

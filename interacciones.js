@@ -287,9 +287,25 @@ async function cambiarEstadoSolicitud(id, estado) {
 function abrirFormularioResena(solicitudId) {
     document.getElementById("reviewForm").reset();
     document.getElementById("reviewRequestId").value = solicitudId;
+    window.seleccionarCalificacion(0);
     document.getElementById("reviewFeedback").textContent = "";
     document.getElementById("reviewModal").classList.add("show");
 }
+
+window.seleccionarCalificacion = function (calificacion) {
+    const valor = Math.max(0, Math.min(5, Number(calificacion) || 0));
+    const input = document.getElementById("reviewRating");
+    if (input) input.value = valor ? String(valor) : "";
+    document.querySelectorAll(".rating-star-button").forEach((boton) => {
+        const estrella = Number(boton.getAttribute("aria-label").match(/^\d+/)?.[0]);
+        boton.textContent = estrella <= valor ? "★" : "☆";
+        boton.setAttribute("aria-pressed", estrella === valor ? "true" : "false");
+        boton.classList.toggle("selected", estrella <= valor);
+    });
+    const etiqueta = document.getElementById("reviewRatingLabel");
+    const descripciones = ["", "Malo", "Regular", "Bueno", "Muy bueno", "Excelente"];
+    if (etiqueta) etiqueta.textContent = valor ? `${valor} de 5 estrellas · ${descripciones[valor]}` : "Toca una estrella para calificar.";
+};
 
 window.cerrarResena = function () {
     document.getElementById("reviewModal").classList.remove("show");
@@ -299,6 +315,11 @@ window.enviarResena = async function (event) {
     event.preventDefault();
     const boton = document.getElementById("reviewSubmit");
     const feedback = document.getElementById("reviewFeedback");
+    const calificacion = Number(document.getElementById("reviewRating").value);
+    if (calificacion < 1 || calificacion > 5) {
+        feedback.textContent = "Selecciona una calificación de una a cinco estrellas.";
+        return;
+    }
     boton.disabled = true;
     feedback.textContent = "Publicando reseña…";
     try {
@@ -307,7 +328,7 @@ window.enviarResena = async function (event) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 solicitud: document.getElementById("reviewRequestId").value,
-                calificacion: Number(document.getElementById("reviewRating").value),
+                calificacion: calificacion,
                 comentario: document.getElementById("reviewComment").value.trim()
             })
         });

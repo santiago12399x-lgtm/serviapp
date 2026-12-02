@@ -197,6 +197,16 @@ function crearElemento(tag, className, texto) {
     return elemento;
 }
 
+function crearResumenEstrellas(promedio, cantidad, compacto = false) {
+    const resultado = crearElemento("span", compacto ? "rating-summary rating-summary-compact" : "rating-summary");
+    const media = Number(promedio);
+    const estrellas = crearElemento("span", "review-star-icons", "★".repeat(Math.round(media)) + "☆".repeat(5 - Math.round(media)));
+    estrellas.setAttribute("aria-label", `${media.toFixed(1)} de 5 estrellas`);
+    resultado.appendChild(estrellas);
+    resultado.appendChild(crearElemento("span", "rating-summary-text", ` ${media.toFixed(1)} de 5 · ${cantidad} ${Number(cantidad) === 1 ? "reseña" : "reseñas"}`));
+    return resultado;
+}
+
 function crearTarjetaProfesional(profesional) {
     const tarjeta = crearElemento("article", "service");
     const imagen = profesional.foto_perfil
@@ -217,7 +227,9 @@ function crearTarjetaProfesional(profesional) {
     contenido.appendChild(cabecera);
     contenido.appendChild(crearElemento("p", "", profesional.descripcion || profesional.servicios || "Perfil profesional de ServiApp."));
     if (profesional.promedio_calificacion !== null && profesional.promedio_calificacion !== undefined) {
-        contenido.appendChild(crearElemento("p", "review-stars", "★ " + profesional.promedio_calificacion + " · " + profesional.cantidad_resenas + " reseñas"));
+        const resumen = crearElemento("p", "review-stars");
+        resumen.appendChild(crearResumenEstrellas(profesional.promedio_calificacion, profesional.cantidad_resenas, true));
+        contenido.appendChild(resumen);
     }
     contenido.appendChild(crearElemento("p", "profile-card-location", "📍 " + (profesional.ubicacion || "Ubicación no indicada")));
     contenido.appendChild(crearElemento("div", "price", precioProfesional(profesional.tarifa_desde)));
@@ -342,9 +354,13 @@ window.verPerfilTrabajador = async function (id) {
         document.getElementById("perfilDisponibilidad").textContent = perfil.disponibilidad || "Consultar disponibilidad";
         document.getElementById("perfilTelefono").textContent = perfil.telefono || "No compartido";
         document.getElementById("perfilPrecio").textContent = precioProfesional(perfil.tarifa_desde);
-        document.getElementById("perfilPromedio").textContent = perfil.promedio_calificacion === null
-            ? "Aún sin reseñas"
-            : "★ " + perfil.promedio_calificacion + " de 5 · " + perfil.cantidad_resenas + " reseña(s)";
+        const resumenPromedio = document.getElementById("perfilPromedio");
+        resumenPromedio.replaceChildren();
+        if (perfil.promedio_calificacion === null || perfil.promedio_calificacion === undefined) {
+            resumenPromedio.textContent = "Aún sin reseñas";
+        } else {
+            resumenPromedio.appendChild(crearResumenEstrellas(perfil.promedio_calificacion, perfil.cantidad_resenas));
+        }
         const galeria = document.getElementById("perfilGaleria");
         galeria.replaceChildren();
         (perfil.trabajos || []).forEach((trabajo) => galeria.appendChild(crearTarjetaTrabajo(trabajo, false)));
