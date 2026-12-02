@@ -9,7 +9,12 @@ const CLAVE_PROGRESO_ARCADE = "serviapp-caos-barrio-v1";
 const EJES_CALLE_X = [45, 227, 409, 591, 773, 955];
 const EJES_CALLE_Y = [38, 174, 310, 446, 582];
 const DURACION_TURNO = 180;
-const API_ARCADE = "http://127.0.0.1:8000/api/usuarios/arcade/";
+const API_ORIGEN = window.SERVIAPP_API_BASE_URL || (
+    window.location.protocol === "file:" || window.location.port === "5500"
+        ? "http://127.0.0.1:8000"
+        : window.location.origin
+);
+const API_ARCADE = API_ORIGEN.replace(/\/$/, "") + "/api/usuarios/arcade/";
 const CLAVE_CRT_ARCADE = "serviapp-caos-crt-v1";
 
 const SERVICIOS = [
@@ -234,7 +239,7 @@ async function enviarPuntuacion(mostrarToastAlGuardar = false) {
     try {
         let respuesta = await enviar(acceso);
         if (respuesta.status === 401 && refresco) {
-            const respuestaRefresh = await fetch("http://127.0.0.1:8000/api/usuarios/token/refresh/", {
+            const respuestaRefresh = await fetch(API_ORIGEN.replace(/\/$/, "") + "/api/usuarios/token/refresh/", {
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: refresco }),
             });
             if (respuestaRefresh.ok) {

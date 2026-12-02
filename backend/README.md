@@ -12,9 +12,22 @@
 
 El archivo `.env` está ignorado por Git. No publiques sus valores ni los pongas en el frontend.
 
-## Producción
+## Publicar en Render
 
-La configuración de producción está preparada, pero la aplicación aún no está publicada en un alojamiento. En el servicio de despliegue configura las variables de entorno; no subas el archivo `.env`:
+El archivo `../render.yaml` prepara tres recursos conectados: la página estática, la API Django y PostgreSQL. Render construye la página desde una lista permitida de HTML, CSS y JavaScript; no publica la carpeta del backend ni la base SQLite local.
+
+1. Sube el repositorio a GitHub con `render.yaml` en la raíz.
+2. Crea/inicia sesión en Render y elige **New > Blueprint**. Conecta el repositorio `serviapp` y confirma el Blueprint `render.yaml`.
+3. Revisa el costo mensual que Render muestra antes de confirmar. La configuración usa servidor Django pagado, PostgreSQL pagado y 1 GB de disco persistente para archivos. El sitio estático no tiene costo de alojamiento.
+4. Espera a que los tres recursos terminen de desplegar. El Blueprint conecta automáticamente las URL públicas, CORS y la base de datos.
+5. Crea el administrador desde **Shell** del servicio `serviapp-api` ejecutando `python manage.py createsuperuser`.
+6. Prueba registro, inicio de sesión, perfiles, chat, reseñas y administración desde la URL pública de `serviapp-web`.
+
+El disco conserva las cargas entre reinicios. En producción solo se sirven públicamente las fotos de perfil y de trabajos (`usuarios/`, `perfiles/`, `trabajos/`); las evidencias de casos (`casos/`) quedan privadas. Para usar evidencias en línea hace falta conectar un almacenamiento de objetos con acceso controlado.
+
+## Otras opciones de producción
+
+No subas el archivo `.env` ni pongas sus valores en el frontend:
 
 - `DJANGO_SECRET_KEY`: secreto nuevo y exclusivo del entorno de producción.
 - `DJANGO_DEBUG=False`.
@@ -39,4 +52,4 @@ Después de configurar el alojamiento y antes de abrirlo al público:
 
 En producción se activan cookies seguras, redirección HTTPS, HSTS, protección contra MIME sniffing y encabezados de seguridad. `DJANGO_HSTS_SUBDOMAINS` y `DJANGO_HSTS_PRELOAD` quedan desactivados por defecto para no afectar otros subdominios sin confirmarlo.
 
-No se ha elegido ni configurado un proveedor de alojamiento desde este repositorio; todavía hacen falta el dominio, las credenciales de despliegue y la configuración del almacenamiento persistente para publicar y verificar el servicio.
+El proveedor usa dominios `onrender.com` generados al crear los recursos. Puedes conectar un dominio propio más adelante desde Render.

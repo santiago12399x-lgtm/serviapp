@@ -3,3 +3,6 @@ djangorestframework>=3.15,<4.0
 djangorestframework-simplejwt>=5.3,<6.0
 psycopg2-binary>=2.9,<3.0
 Pillow>=10.0,<13.0
+dj-database-url>=2.2,<3.0
+gunicorn>=22.0,<24.0
+whitenoise>=6.7,<7.0

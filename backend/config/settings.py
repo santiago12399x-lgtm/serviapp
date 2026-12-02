@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
+import dj_database_url
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -52,8 +53,14 @@ if not SECRET_KEY:
 allowed_hosts_env = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
 ALLOWED_HOSTS = [host.strip() for host in allowed_hosts_env.split(',') if host.strip()]
 if not DEBUG and not os.environ.get('DJANGO_ALLOWED_HOSTS', '').strip():
+    render_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+    if render_hostname:
+        ALLOWED_HOSTS = [render_hostname]
+if not DEBUG and not ALLOWED_HOSTS:
     raise ImproperlyConfigured('Define DJANGO_ALLOWED_HOSTS antes de iniciar Django en producción.')
-if not DEBUG and any(not os.environ.get(name, '').strip() for name in ('DB_NAME', 'DB_USER', 'DB_PASSWORD', 'DB_HOST')):
+if not DEBUG and not os.environ.get('DATABASE_URL', '').strip() and any(
+    not os.environ.get(name, '').strip() for name in ('DB_NAME', 'DB_USER', 'DB_PASSWORD', 'DB_HOST')
+):
     raise ImproperlyConfigured('Define DB_NAME, DB_USER, DB_PASSWORD y DB_HOST para la base de producción.')
 
 
@@ -74,6 +81,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'config.cors.DevelopmentCorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -105,16 +113,20 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('DB_NAME', 'serviapp'),
-        'USER': os.environ.get('DB_USER', 'postgres'),
-        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
-        'HOST': os.environ.get('DB_HOST', 'localhost'),
-        'PORT': os.environ.get('DB_PORT', '5432'),
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if DATABASE_URL:
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=not DEBUG)}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get('DB_NAME', 'serviapp'),
+            'USER': os.environ.get('DB_USER', 'postgres'),
+            'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+            'HOST': os.environ.get('DB_HOST', 'localhost'),
+            'PORT': os.environ.get('DB_PORT', '5432'),
+        }
     }
-}
 
 
 # Password validation
@@ -151,10 +163,10 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'True').strip().lower() in {'1', 'true', 'yes', 'on'}
@@ -167,6 +179,8 @@ if not DEBUG:
     SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
     X_FRAME_OPTIONS = 'DENY'
     trusted_origins = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
+    if not trusted_origins and os.environ.get('RENDER_FRONTEND_URL', '').strip():
+        trusted_origins = os.environ['RENDER_FRONTEND_URL'].strip()
     CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in trusted_origins.split(',') if origin.strip()]
     if os.environ.get('DJANGO_BEHIND_HTTPS_PROXY', 'False').strip().lower() in {'1', 'true', 'yes', 'on'}:
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
@@ -202,4 +216,9 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'arcade_score': '10/minute',
     },
+}
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
 }

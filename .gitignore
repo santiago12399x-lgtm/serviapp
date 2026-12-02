@@ -4,3 +4,4 @@ backend/media/
 backend/.env
 backend/venv/
 .venv/
+public/
