@@ -5,6 +5,7 @@ from django.utils import timezone
 from .models import (
     Notificacion,
     Conversacion,
+    CasoSolicitud,
     MensajeChat,
     PuntuacionArcade,
     PerfilProfesional,
@@ -220,6 +221,60 @@ class SolicitudServicioSerializer(serializers.ModelSerializer):
         if value <= timezone.now():
             raise serializers.ValidationError('Elige una fecha y hora futuras.')
         return value
+
+
+class CasoSolicitudSerializer(serializers.ModelSerializer):
+    solicitud_servicio = serializers.CharField(source='solicitud.servicio', read_only=True)
+    creado_por_nombre = serializers.SerializerMethodField()
+    historial = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CasoSolicitud
+        fields = [
+            'id', 'solicitud', 'solicitud_servicio', 'creado_por_nombre',
+            'tipo', 'motivo', 'descripcion', 'evidencia', 'estado',
+            'resolucion', 'creado', 'actualizado', 'historial',
+        ]
+        read_only_fields = ['id', 'creado_por_nombre', 'estado', 'resolucion', 'creado', 'actualizado', 'historial']
+
+    def get_creado_por_nombre(self, obj):
+        nombre = f'{obj.creado_por.first_name} {obj.creado_por.last_name}'.strip()
+        return nombre or obj.creado_por.email
+
+    def get_historial(self, obj):
+        return [{
+            'estado_anterior': item.estado_anterior,
+            'estado_nuevo': item.estado_nuevo,
+            'nota': item.nota,
+            'actor': item.actor.email if item.actor_id else 'Cuenta eliminada',
+            'creado': item.creado,
+        } for item in obj.historial.select_related('actor').all()]
+
+    def validate_evidencia(self, value):
+        if value and value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError('La evidencia no puede superar 5 MB.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance is None:
+            solicitud = attrs['solicitud']
+            user = self.context['request'].user
+            if user.pk not in (solicitud.cliente_id, solicitud.profesional.usuario_id):
+                raise serializers.ValidationError({'solicitud': 'Solo quienes participaron en la solicitud pueden reportarla.'})
+        return attrs
+
+
+class GestionCasoSolicitudSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CasoSolicitud
+        fields = ['estado', 'resolucion']
+
+    def validate(self, attrs):
+        estado = attrs.get('estado', self.instance.estado)
+        resolucion = attrs.get('resolucion', self.instance.resolucion).strip()
+        if estado in (CasoSolicitud.Estado.RESUELTO, CasoSolicitud.Estado.RECHAZADO) and not resolucion:
+            raise serializers.ValidationError({'resolucion': 'Escribe una explicación para cerrar el caso.'})
+        return attrs
 
 
 class CrearResenaSerializer(serializers.ModelSerializer):

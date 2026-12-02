@@ -15,6 +15,8 @@ from rest_framework.views import APIView
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import (
+    CasoSolicitud,
+    HistorialCasoSolicitud,
     Notificacion,
     Conversacion,
     MensajeChat,
@@ -27,6 +29,8 @@ from .models import (
     Usuario,
 )
 from .serializers import (
+    CasoSolicitudSerializer,
+    GestionCasoSolicitudSerializer,
     ConversacionSerializer,
     MensajeChatSerializer,
     CrearResenaSerializer,
@@ -123,6 +127,7 @@ class PanelAdministracionView(APIView):
         )
         perfiles = PerfilProfesional.objects.select_related('usuario').order_by('-actualizado')
         solicitudes = SolicitudServicio.objects.select_related('cliente', 'profesional__usuario').order_by('-creado')[:100]
+        casos = CasoSolicitud.objects.select_related('solicitud', 'creado_por', 'solicitud__cliente', 'solicitud__profesional__usuario').order_by('-actualizado')[:100]
         desde = timezone.now() - timedelta(days=365)
         crecimiento = list(
             Usuario.objects.filter(date_joined__gte=desde)
@@ -143,6 +148,7 @@ class PanelAdministracionView(APIView):
                 'solicitudes': SolicitudServicio.objects.count(),
                 'pendientes': SolicitudServicio.objects.filter(estado=SolicitudServicio.Estado.PENDIENTE).count(),
                 'resenas': Resena.objects.count(),
+                'casos_abiertos': CasoSolicitud.objects.filter(estado__in=[CasoSolicitud.Estado.ABIERTO, CasoSolicitud.Estado.EN_REVISION]).count(),
             },
             'crecimiento': [{'mes': item['mes'].strftime('%Y-%m'), 'trabajador': item['es_trabajador'], 'total': item['total']} for item in crecimiento],
             'auditoria': [{'fecha': item.action_time, 'administrador': item.user.email if item.user_id else 'Cuenta eliminada', 'usuario': item.object_repr, 'cambio': item.get_change_message()} for item in auditoria],
@@ -166,6 +172,7 @@ class PanelAdministracionView(APIView):
                 'estado': solicitud.get_estado_display(),
                 'creado': solicitud.creado,
             } for solicitud in solicitudes],
+            'casos': CasoSolicitudSerializer(casos, many=True, context={'request': request}).data,
         })
 
     def patch(self, request, usuario_id=None):
@@ -206,6 +213,73 @@ class PanelAdministracionView(APIView):
                 change_message='; '.join(cambios) + ' desde el panel de administración.',
             )
         return Response({'id': usuario.id, 'email': usuario.email, 'is_active': usuario.is_active, 'cambios': cambios})
+
+
+class CasosSolicitudView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        queryset = CasoSolicitud.objects.select_related(
+            'solicitud', 'creado_por', 'solicitud__cliente', 'solicitud__profesional__usuario'
+        ).prefetch_related('historial__actor')
+        if not request.user.is_staff:
+            queryset = queryset.filter(
+                Q(solicitud__cliente=request.user) | Q(solicitud__profesional__usuario=request.user)
+            )
+        return Response(CasoSolicitudSerializer(queryset, many=True, context={'request': request}).data)
+
+    def post(self, request):
+        serializer = CasoSolicitudSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            caso = serializer.save(creado_por=request.user)
+            HistorialCasoSolicitud.objects.create(
+                caso=caso, actor=request.user, estado_anterior='',
+                estado_nuevo=caso.estado, nota='Caso creado',
+            )
+            destinatario = (
+                caso.solicitud.profesional.usuario
+                if request.user.pk == caso.solicitud.cliente_id
+                else caso.solicitud.cliente
+            )
+            crear_notificacion(
+                usuario=destinatario, tipo=Notificacion.Tipo.CASO_ACTUALIZADO,
+                titulo='Nuevo reporte o disputa',
+                mensaje=f'Se abrió un caso sobre "{caso.solicitud.servicio}".',
+                solicitud=caso.solicitud,
+            )
+        return Response(CasoSolicitudSerializer(caso, context={'request': request}).data, status=status.HTTP_201_CREATED)
+
+
+class GestionCasoSolicitudView(APIView):
+    permission_classes = [IsAdminUser]
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        caso = get_object_or_404(CasoSolicitud.objects.select_related('solicitud', 'creado_por'), pk=pk)
+        serializer = GestionCasoSolicitudSerializer(caso, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        estado_anterior = caso.estado
+        caso = serializer.save(gestionado_por=request.user)
+        nota = caso.resolucion.strip() or 'Estado actualizado por administración.'
+        HistorialCasoSolicitud.objects.create(
+            caso=caso, actor=request.user, estado_anterior=estado_anterior,
+            estado_nuevo=caso.estado, nota=nota[:500],
+        )
+        if caso.tipo == CasoSolicitud.Tipo.DISPUTA and caso.estado in (CasoSolicitud.Estado.RESUELTO, CasoSolicitud.Estado.RECHAZADO):
+            tipo = Notificacion.Tipo.DISPUTA_RESUELTA
+        elif caso.tipo == CasoSolicitud.Tipo.REPORTE and caso.estado in (CasoSolicitud.Estado.RESUELTO, CasoSolicitud.Estado.RECHAZADO):
+            tipo = Notificacion.Tipo.REPORTE_GESTIONADO
+        else:
+            tipo = Notificacion.Tipo.CASO_ACTUALIZADO
+        participantes = {caso.solicitud.cliente, caso.solicitud.profesional.usuario}
+        for participante in participantes:
+            crear_notificacion(
+                usuario=participante, tipo=tipo, titulo='Actualización de tu caso',
+                mensaje=f'El caso sobre "{caso.solicitud.servicio}" pasó a {caso.get_estado_display()}.',
+                solicitud=caso.solicitud,
+            )
+        return Response(CasoSolicitudSerializer(caso, context={'request': request}).data)
 
 
 class MiPerfilProfesionalView(APIView):

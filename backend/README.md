@@ -14,4 +14,29 @@ El archivo `.env` está ignorado por Git. No publiques sus valores ni los pongas
 
 ## Producción
 
-Configura `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` y las variables `DB_*` directamente en el alojamiento. En producción no se permite el origen CORS `null` y Django exige una clave secreta y hosts configurados.
+La configuración de producción está preparada, pero la aplicación aún no está publicada en un alojamiento. En el servicio de despliegue configura las variables de entorno; no subas el archivo `.env`:
+
+- `DJANGO_SECRET_KEY`: secreto nuevo y exclusivo del entorno de producción.
+- `DJANGO_DEBUG=False`.
+- `DJANGO_ALLOWED_HOSTS`: nombres de dominio del backend, separados por comas.
+- `CORS_ALLOWED_ORIGINS`: dominios HTTPS exactos del frontend; elimina `null` y localhost.
+- `CSRF_TRUSTED_ORIGINS`: dominios HTTPS que usan el panel Django.
+- `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`: credenciales de PostgreSQL de producción.
+- `DJANGO_SECURE_SSL_REDIRECT=True`: úsalo cuando el dominio ya responda por HTTPS.
+- `DJANGO_BEHIND_HTTPS_PROXY=True`: solo si el proveedor termina TLS detrás de un proxy que envía `X-Forwarded-Proto`.
+
+En el frontend, `config.js` permite indicar la URL base del backend si se alojan en dominios diferentes. Si comparten dominio y el proveedor enruta `/api/` hacia Django, déjalo vacío.
+
+Después de configurar el alojamiento y antes de abrirlo al público:
+
+1. Instala `backend/requirements.txt` y ejecuta `python manage.py migrate`.
+2. Crea una cuenta administrativa con `python manage.py createsuperuser`.
+3. Ejecuta `python manage.py check --deploy` y resuelve los avisos aplicables al proveedor.
+4. Ejecuta `python manage.py collectstatic` y sirve `staticfiles/` por HTTPS.
+5. Configura almacenamiento persistente y privado para `MEDIA_ROOT` (fotos de perfiles, trabajos y evidencias). La carpeta local del contenedor puede borrarse al reiniciar.
+6. Comprueba registro e inicio de sesión, flujo de solicitudes, chat, reportes, reseñas y panel administrativo con roles normales y administrativos.
+7. Configura copias de seguridad de PostgreSQL y del almacenamiento de imágenes.
+
+En producción se activan cookies seguras, redirección HTTPS, HSTS, protección contra MIME sniffing y encabezados de seguridad. `DJANGO_HSTS_SUBDOMAINS` y `DJANGO_HSTS_PRELOAD` quedan desactivados por defecto para no afectar otros subdominios sin confirmarlo.
+
+No se ha elegido ni configurado un proveedor de alojamiento desde este repositorio; todavía hacen falta el dominio, las credenciales de despliegue y la configuración del almacenamiento persistente para publicar y verificar el servicio.

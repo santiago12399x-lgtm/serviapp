@@ -147,6 +147,45 @@ class SolicitudServicio(models.Model):
         return f'{self.servicio} ({self.get_estado_display()})'
 
 
+class CasoSolicitud(models.Model):
+    class Tipo(models.TextChoices):
+        REPORTE = 'reporte', 'Reporte'
+        DISPUTA = 'disputa', 'Disputa'
+
+    class Estado(models.TextChoices):
+        ABIERTO = 'abierto', 'Abierto'
+        EN_REVISION = 'en_revision', 'En revisión'
+        RESUELTO = 'resuelto', 'Resuelto'
+        RECHAZADO = 'rechazado', 'Rechazado'
+
+    solicitud = models.ForeignKey(SolicitudServicio, on_delete=models.CASCADE, related_name='casos')
+    creado_por = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='casos_reportados')
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    motivo = models.CharField(max_length=120)
+    descripcion = models.TextField(max_length=3000)
+    evidencia = models.ImageField(upload_to='casos/', blank=True, null=True, validators=[VALIDAR_FOTO])
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.ABIERTO)
+    resolucion = models.TextField(max_length=2000, blank=True)
+    gestionado_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='casos_gestionados')
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-actualizado', '-id']
+
+
+class HistorialCasoSolicitud(models.Model):
+    caso = models.ForeignKey(CasoSolicitud, on_delete=models.CASCADE, related_name='historial')
+    actor = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, related_name='historial_casos')
+    estado_anterior = models.CharField(max_length=12, blank=True)
+    estado_nuevo = models.CharField(max_length=12)
+    nota = models.CharField(max_length=500, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado', 'id']
+
+
 class Conversacion(models.Model):
     cliente = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='conversaciones_cliente')
     profesional = models.ForeignKey(PerfilProfesional, on_delete=models.CASCADE, related_name='conversaciones')
@@ -201,6 +240,7 @@ class Notificacion(models.Model):
         RECORDATORIO_SERVICIO = 'recordatorio_servicio', 'Recordatorio de servicio'
         REPORTE_GESTIONADO = 'reporte_gestionado', 'Reporte gestionado'
         DISPUTA_RESUELTA = 'disputa_resuelta', 'Disputa resuelta'
+        CASO_ACTUALIZADO = 'caso_actualizado', 'Caso actualizado'
 
     class Destino(models.TextChoices):
         SOLICITUDES = 'solicitudes', 'Solicitudes'

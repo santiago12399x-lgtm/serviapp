@@ -6,6 +6,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .models import (
+    CasoSolicitud,
+    HistorialCasoSolicitud,
     Conversacion,
     MensajeChat,
     Notificacion,
@@ -483,6 +485,70 @@ class PanelAdministracionTests(TestCase):
         self.perfil.refresh_from_db()
         self.assertEqual(self.perfil.oficio, 'Técnico eléctrico')
         self.assertIn('auditoria', self.api.get(self.url).data)
+
+
+class CasosSolicitudTests(TestCase):
+    def setUp(self):
+        self.cliente = Usuario.objects.create_user(email='caso-cliente@example.com', password='ClaveSegura!2026')
+        self.otro = Usuario.objects.create_user(email='caso-otro@example.com', password='ClaveSegura!2026')
+        self.pro = Usuario.objects.create_user(email='caso-pro@example.com', password='ClaveSegura!2026', es_trabajador=True)
+        self.admin = Usuario.objects.create_superuser(email='caso-admin@example.com', password='ClaveSegura!2026')
+        self.perfil = PerfilProfesional.objects.create(
+            usuario=self.pro, categoria='hogar', oficio='Plomero', servicios='Reparaciones',
+            descripcion='Servicio de plomería', ubicacion='Bogotá', disponibilidad='Diaria',
+        )
+        self.solicitud = SolicitudServicio.objects.create(
+            cliente=self.cliente, profesional=self.perfil, servicio='Reparar fuga',
+            descripcion='Fuga en cocina', ubicacion='Bogotá',
+            fecha_solicitada=timezone.now() + timedelta(days=1),
+        )
+        self.api = APIClient()
+        self.url = '/api/usuarios/casos/'
+
+    def test_participantes_crean_y_consultan_casos_y_terceros_no(self):
+        self.api.force_authenticate(user=self.cliente)
+        respuesta = self.api.post(self.url, {
+            'solicitud': self.solicitud.id, 'tipo': 'disputa', 'motivo': 'Trabajo pendiente',
+            'descripcion': 'El problema todavía sigue.',
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 201)
+        self.assertEqual(respuesta.data['estado'], CasoSolicitud.Estado.ABIERTO)
+        caso_id = respuesta.data['id']
+        self.assertEqual(HistorialCasoSolicitud.objects.filter(caso_id=caso_id).count(), 1)
+
+        self.api.force_authenticate(user=self.otro)
+        self.assertEqual(self.api.get(self.url).data, [])
+        prohibido = self.api.post(self.url, {
+            'solicitud': self.solicitud.id, 'tipo': 'reporte', 'motivo': 'Ajeno', 'descripcion': 'No participé.',
+        }, format='json')
+        self.assertEqual(prohibido.status_code, 400)
+
+    def test_solo_administrador_gestiona_y_queda_historial_con_aviso(self):
+        caso = CasoSolicitud.objects.create(
+            solicitud=self.solicitud, creado_por=self.cliente, tipo='reporte',
+            motivo='Conducta', descripcion='Necesitamos revisar esta situación.',
+        )
+        self.api.force_authenticate(user=self.pro)
+        prohibido = self.api.patch(f'{self.url}{caso.id}/', {'estado': 'en_revision'}, format='json')
+        self.assertEqual(prohibido.status_code, 403)
+
+        self.api.force_authenticate(user=self.admin)
+        actualizado = self.api.patch(f'{self.url}{caso.id}/', {
+            'estado': 'resuelto', 'resolucion': 'Se revisó la información y se contactó a las partes.',
+        }, format='json')
+        self.assertEqual(actualizado.status_code, 200)
+        self.assertEqual(HistorialCasoSolicitud.objects.filter(caso=caso).count(), 1)
+        self.assertTrue(Notificacion.objects.filter(usuario=self.cliente, solicitud=self.solicitud, tipo=Notificacion.Tipo.REPORTE_GESTIONADO).exists())
+        self.assertTrue(Notificacion.objects.filter(usuario=self.pro, solicitud=self.solicitud, tipo=Notificacion.Tipo.REPORTE_GESTIONADO).exists())
+
+    def test_no_se_cierra_sin_resolucion(self):
+        caso = CasoSolicitud.objects.create(
+            solicitud=self.solicitud, creado_por=self.cliente, tipo='reporte',
+            motivo='Problema', descripcion='Detalle del problema.',
+        )
+        self.api.force_authenticate(user=self.admin)
+        respuesta = self.api.patch(f'{self.url}{caso.id}/', {'estado': 'rechazado'}, format='json')
+        self.assertEqual(respuesta.status_code, 400)
 
 
 class ResenasReputacionTests(TestCase):

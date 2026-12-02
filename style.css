@@ -1641,6 +1641,18 @@ footer {
 .admin-stat span { color: #506173; font-size: 13px; }
 .admin-section { margin: 24px 0; }
 .admin-section h3 { color: #18364e; margin-bottom: 12px; }
+.admin-case-list { display: grid; gap: 12px; }
+.admin-case-card { padding: 16px; border: 1px solid #e5eaf0; border-radius: 14px; background: #fbfcfe; }
+.admin-case-heading, .admin-case-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-case-heading { justify-content: space-between; color: #18364e; }
+.admin-case-state { padding: 4px 9px; border-radius: 999px; background: #eaf2ff; color: #28568a; font-size: 12px; text-transform: capitalize; }
+.admin-case-controls { align-items: stretch; margin: 12px 0; }
+.admin-case-controls select { flex: 0 0 180px; }
+.admin-case-controls textarea { flex: 1 1 260px; }
+.admin-case-history { color: #506174; font-size: 13px; }
+.admin-case-history p { margin: 8px 0; }
+.case-status-note { padding: 8px 11px; border-radius: 9px; background: #fff6e8; color: #735316; }
+.case-resolution-note { padding: 8px 11px; border-left: 3px solid #3d9276; background: #eff8f4; color: #245d49; }
 .admin-section input[type=search] { max-width: 440px; margin-bottom: 12px; }
 .admin-table-wrap { overflow: auto; border: 1px solid #e4ebef; border-radius: 12px; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }

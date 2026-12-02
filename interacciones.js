@@ -196,7 +196,7 @@ function botonAccionSolicitud(texto, clase, accion) {
     return boton;
 }
 
-function crearTarjetaSolicitud(solicitud, esProfesional) {
+function crearTarjetaSolicitud(solicitud, esProfesional, casos = []) {
     const tarjeta = crearNodo("article", "dashboard-item");
     tarjeta.appendChild(crearNodo("strong", "", solicitud.servicio));
     tarjeta.appendChild(crearNodo("p", "", esProfesional
@@ -206,7 +206,15 @@ function crearTarjetaSolicitud(solicitud, esProfesional) {
     tarjeta.appendChild(crearNodo("p", "", "Ubicación: " + solicitud.ubicacion));
     tarjeta.appendChild(crearNodo("small", "", "Fecha solicitada: " + new Date(solicitud.fecha_solicitada).toLocaleString("es-CO")));
     tarjeta.appendChild(crearNodo("p", "", "Estado: " + estadoSolicitudLabel(solicitud.estado)));
+    const casosSolicitud = casos.filter((caso) => Number(caso.solicitud) === Number(solicitud.id));
+    casosSolicitud.forEach((caso) => {
+        tarjeta.appendChild(crearNodo("p", "case-status-note", `${caso.tipo === "disputa" ? "Disputa" : "Reporte"}: ${caso.estado.replace("_", " ")} · ${caso.motivo}`));
+        if (caso.resolucion) tarjeta.appendChild(crearNodo("p", "case-resolution-note", "Respuesta de administración: " + caso.resolucion));
+    });
     const acciones = crearNodo("div", "dashboard-item-actions");
+    if (!casosSolicitud.some((caso) => ["abierto", "en_revision"].includes(caso.estado))) {
+        acciones.appendChild(botonAccionSolicitud("Reportar problema", "btn-secondary", () => abrirCasoSolicitud(solicitud.id, solicitud.servicio)));
+    }
 
     if (esProfesional && solicitud.estado === "pendiente") {
         acciones.appendChild(botonAccionSolicitud("Aceptar", "btn-primary", () => cambiarEstadoSolicitud(solicitud.id, "aceptada")));
@@ -245,11 +253,14 @@ async function cargarSolicitudes() {
     lista.replaceChildren();
     feedback.textContent = "Cargando solicitudes…";
     try {
-        const respuesta = await solicitudAutenticada(API_SOLICITUDES);
+        const [respuesta, respuestaCasos] = await Promise.all([
+            solicitudAutenticada(API_SOLICITUDES), solicitudAutenticada(API_USUARIOS + "casos/")
+        ]);
         const solicitudes = await respuesta.json();
+        const casos = respuestaCasos.ok ? await respuestaCasos.json() : [];
         if (!respuesta.ok) throw new Error("No se pudieron cargar las solicitudes.");
         feedback.textContent = solicitudes.length ? "" : "Todavía no hay solicitudes.";
-        solicitudes.forEach((solicitud) => lista.appendChild(crearTarjetaSolicitud(solicitud, usuarioInteracciones().es_trabajador)));
+        solicitudes.forEach((solicitud) => lista.appendChild(crearTarjetaSolicitud(solicitud, usuarioInteracciones().es_trabajador, casos)));
     } catch (error) {
         console.error(error);
         feedback.textContent = error.message || "No se pudo conectar con el servidor.";
@@ -605,6 +616,7 @@ async function cargarPanelAdministracion() {
         renderizarCrecimientoAdmin(data.crecimiento || []);
         renderizarUsuariosAdmin(data.usuarios, data.perfiles);
         renderizarSolicitudesAdmin(data.solicitudes);
+        renderizarCasosAdmin(data.casos || []);
         renderizarAuditoriaAdmin(data.auditoria || []);
     } catch (error) { feedback.textContent = error.message || "No se pudo conectar con el servidor."; }
 }
@@ -612,13 +624,90 @@ async function cargarPanelAdministracion() {
 function renderizarResumenAdmin(resumen) {
     const contenedor = document.getElementById("adminSummary");
     contenedor.replaceChildren();
-    [["Clientes", resumen.clientes], ["Trabajadores", resumen.profesionales], ["Solicitudes", resumen.solicitudes], ["Reseñas", resumen.resenas], ["Cuentas activas", resumen.activos], ["Suspendidas", resumen.suspendidos]].forEach(([label, value]) => {
+    [["Clientes", resumen.clientes], ["Trabajadores", resumen.profesionales], ["Solicitudes", resumen.solicitudes], ["Reseñas", resumen.resenas], ["Casos abiertos", resumen.casos_abiertos || 0], ["Cuentas activas", resumen.activos], ["Suspendidas", resumen.suspendidos]].forEach(([label, value]) => {
         const card = crearNodo("article", "admin-stat");
         card.appendChild(crearNodo("strong", "", String(value)));
         card.appendChild(crearNodo("span", "", label));
         contenedor.appendChild(card);
     });
 }
+
+function renderizarCasosAdmin(casos) {
+    const host = document.getElementById("adminCases");
+    host.replaceChildren();
+    if (!casos.length) {
+        host.appendChild(crearNodo("p", "worker-empty", "No hay reportes ni disputas por revisar."));
+        return;
+    }
+    casos.forEach((caso) => {
+        const card = crearNodo("article", "admin-case-card");
+        const heading = crearNodo("div", "admin-case-heading");
+        heading.append(crearNodo("strong", "", `${caso.tipo === "disputa" ? "Disputa" : "Reporte"} · ${caso.solicitud_servicio}`), crearNodo("span", "admin-case-state", caso.estado.replace("_", " ")));
+        card.appendChild(heading);
+        card.appendChild(crearNodo("p", "", `${caso.motivo} · ${caso.creado_por_nombre}`));
+        card.appendChild(crearNodo("p", "", caso.descripcion));
+        if (caso.evidencia) {
+            const link = document.createElement("a"); link.href = urlMediaServiApp(caso.evidencia); link.target = "_blank"; link.rel = "noopener"; link.textContent = "Ver evidencia"; card.appendChild(link);
+        }
+        const status = document.createElement("select");
+        [["abierto", "Abierto"], ["en_revision", "En revisión"], ["resuelto", "Resuelto"], ["rechazado", "Rechazado"]].forEach(([value, label]) => { const option = document.createElement("option"); option.value = value; option.textContent = label; option.selected = caso.estado === value; status.appendChild(option); });
+        const resolution = document.createElement("textarea"); resolution.rows = 2; resolution.maxLength = 2000; resolution.placeholder = "Escribe la nota o resolución para las partes"; resolution.value = caso.resolucion || "";
+        const save = botonAccionSolicitud("Guardar gestión", "btn-primary", () => gestionarCasoAdmin(caso.id, status.value, resolution.value));
+        const controls = crearNodo("div", "admin-case-controls"); controls.append(status, resolution, save); card.appendChild(controls);
+        const history = crearNodo("details", "admin-case-history"); history.appendChild(crearNodo("summary", "", `Historial (${caso.historial.length})`));
+        caso.historial.forEach((event) => history.appendChild(crearNodo("p", "", `${new Date(event.creado).toLocaleString("es-CO")} · ${event.actor}: ${event.estado_anterior || "nuevo"} → ${event.estado_nuevo}${event.nota ? " · " + event.nota : ""}`)));
+        card.appendChild(history); host.appendChild(card);
+    });
+}
+
+async function gestionarCasoAdmin(id, estado, resolucion) {
+    const feedback = document.getElementById("adminPanelFeedback");
+    try {
+        const response = await solicitudAutenticada(API_USUARIOS + "casos/" + encodeURIComponent(id) + "/", {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ estado, resolucion: resolucion.trim() })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(mensajeErrorApi(data, "No se pudo guardar la gestión."));
+        await cargarPanelAdministracion();
+        feedback.textContent = "Caso actualizado; se notificó a los participantes.";
+    } catch (error) { feedback.textContent = error.message || "No se pudo conectar con el servidor."; }
+}
+
+window.abrirCasoSolicitud = function (id, servicio) {
+    if (!usuarioInteracciones()) { abrirLogin(); return; }
+    document.getElementById("caseForm").reset();
+    document.getElementById("caseRequestId").value = id;
+    document.getElementById("caseRequestLabel").textContent = `Solicitud: ${servicio}`;
+    document.getElementById("caseFeedback").textContent = "";
+    document.getElementById("caseModal").classList.add("show");
+};
+
+window.cerrarCasoSolicitud = function () { document.getElementById("caseModal").classList.remove("show"); };
+
+window.enviarCasoSolicitud = async function (event) {
+    event.preventDefault();
+    const file = document.getElementById("caseEvidence").files[0];
+    const feedback = document.getElementById("caseFeedback");
+    const button = document.getElementById("caseSubmit");
+    if (file && file.size > 5 * 1024 * 1024) { feedback.textContent = "La evidencia no puede superar 5 MB."; return; }
+    const form = new FormData();
+    form.append("solicitud", document.getElementById("caseRequestId").value);
+    form.append("tipo", document.getElementById("caseType").value);
+    form.append("motivo", document.getElementById("caseReason").value.trim());
+    form.append("descripcion", document.getElementById("caseDescription").value.trim());
+    if (file) form.append("evidencia", file);
+    button.disabled = true; feedback.textContent = "Enviando caso…";
+    try {
+        const response = await solicitudAutenticada(API_USUARIOS + "casos/", { method: "POST", body: form });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(mensajeErrorApi(data, "No se pudo enviar el caso."));
+        window.cerrarCasoSolicitud();
+        mostrarMensaje("Caso enviado. Administración revisará la información.");
+        await cargarSolicitudes();
+    } catch (error) { feedback.textContent = error.message || "No se pudo conectar con el servidor."; }
+    finally { button.disabled = false; }
+};
 
 function renderizarCrecimientoAdmin(series) {
     const root = document.getElementById("adminGrowthChart");

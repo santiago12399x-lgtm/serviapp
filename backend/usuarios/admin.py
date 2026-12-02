@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import (
+    CasoSolicitud,
+    HistorialCasoSolicitud,
     Notificacion,
     Conversacion,
     MensajeChat,
@@ -88,3 +90,21 @@ class PreferenciaNotificacionAdmin(admin.ModelAdmin):
 
 admin.site.register(Conversacion)
 admin.site.register(MensajeChat)
+
+
+@admin.register(CasoSolicitud)
+class CasoSolicitudAdmin(admin.ModelAdmin):
+    list_display = ('id', 'tipo', 'solicitud', 'creado_por', 'estado', 'actualizado')
+    list_filter = ('tipo', 'estado')
+    search_fields = ('motivo', 'descripcion', 'solicitud__servicio', 'creado_por__email')
+    readonly_fields = ('creado', 'actualizado', 'gestionado_por')
+
+
+@admin.register(HistorialCasoSolicitud)
+class HistorialCasoSolicitudAdmin(admin.ModelAdmin):
+    list_display = ('caso', 'estado_anterior', 'estado_nuevo', 'actor', 'creado')
+    readonly_fields = ('caso', 'estado_anterior', 'estado_nuevo', 'actor', 'nota', 'creado')
+    def has_add_permission(self, request):
+        return False
+    def has_change_permission(self, request, obj=None):
+        return False

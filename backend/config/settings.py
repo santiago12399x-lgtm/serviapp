@@ -49,9 +49,12 @@ if not SECRET_KEY:
         raise ImproperlyConfigured('Define DJANGO_SECRET_KEY en el entorno antes de iniciar Django.')
     SECRET_KEY = 'solo-desarrollo-no-usar-en-produccion-serviapp'
 
-ALLOWED_HOSTS = [host.strip() for host in os.environ.get(
-    'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1'
-).split(',') if host.strip()]
+allowed_hosts_env = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
+ALLOWED_HOSTS = [host.strip() for host in allowed_hosts_env.split(',') if host.strip()]
+if not DEBUG and not os.environ.get('DJANGO_ALLOWED_HOSTS', '').strip():
+    raise ImproperlyConfigured('Define DJANGO_ALLOWED_HOSTS antes de iniciar Django en producción.')
+if not DEBUG and any(not os.environ.get(name, '').strip() for name in ('DB_NAME', 'DB_USER', 'DB_PASSWORD', 'DB_HOST')):
+    raise ImproperlyConfigured('Define DB_NAME, DB_USER, DB_PASSWORD y DB_HOST para la base de producción.')
 
 
 # Application definition
@@ -149,8 +152,24 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'True').strip().lower() in {'1', 'true', 'yes', 'on'}
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_SUBDOMAINS', 'False').strip().lower() in {'1', 'true', 'yes', 'on'}
+    SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', 'False').strip().lower() in {'1', 'true', 'yes', 'on'}
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+    X_FRAME_OPTIONS = 'DENY'
+    trusted_origins = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
+    CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in trusted_origins.split(',') if origin.strip()]
+    if os.environ.get('DJANGO_BEHIND_HTTPS_PROXY', 'False').strip().lower() in {'1', 'true', 'yes', 'on'}:
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Email

@@ -113,7 +113,12 @@ function mostrarRegistro() {
 // REGISTRAR USUARIO CON DJANGO
 // ================================
 
-const API_USUARIOS = "http://127.0.0.1:8000/api/usuarios/";
+const API_ORIGEN = window.SERVIAPP_API_BASE_URL || (
+    window.location.protocol === "file:" || window.location.port === "5500"
+        ? "http://127.0.0.1:8000"
+        : window.location.origin
+);
+const API_USUARIOS = API_ORIGEN.replace(/\/$/, "") + "/api/usuarios/";
 
 function guardarTokens(tokens) {
     sessionStorage.setItem("serviappAccessToken", tokens.access);

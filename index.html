@@ -854,11 +854,11 @@
             <button class="close-modal" type="button" onclick="cerrarPanelAdministracion()">×</button>
             <div class="admin-panel-heading"><span class="badge">GESTIÓN SERVIAPP</span><h2>Panel de administración</h2><p>Gestiona cuentas, perfiles profesionales y solicitudes.</p></div>
             <p id="adminPanelFeedback" class="profile-feedback" aria-live="polite"></p>
-            <p class="admin-scope-note">Los reportes y disputas aún no están implementados en ServiApp; aquí puedes revisar la actividad existente.</p>
             <div id="adminSummary" class="admin-summary"></div>
             <section class="admin-section"><h3>Crecimiento de cuentas · últimos 12 meses</h3><div id="adminGrowthChart" class="admin-growth-chart"></div></section>
             <section class="admin-section"><h3>Usuarios y perfiles</h3><input id="adminSearch" type="search" placeholder="Buscar por nombre, correo u oficio" oninput="filtrarAdminUsuarios()"><div id="adminUsers" class="admin-table-wrap"></div></section>
             <section class="admin-section"><h3>Solicitudes recientes</h3><div id="adminRequests" class="admin-table-wrap"></div></section>
+            <section class="admin-section"><h3>Reportes y disputas</h3><p>Revisa los casos de los participantes, actualiza su estado y deja una resolución.</p><div id="adminCases" class="admin-case-list"></div></section>
             <section class="admin-section"><h3>Registro de cambios administrativos</h3><div id="adminAudit" class="admin-table-wrap"></div></section>
         </div>
     </div>
@@ -918,9 +918,28 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="caseModal">
+        <div class="auth-modal app-panel-modal">
+            <button class="close-modal" type="button" onclick="cerrarCasoSolicitud()">×</button>
+            <h2>Reportar un problema</h2>
+            <p id="caseRequestLabel" class="profile-editor-intro"></p>
+            <form id="caseForm" onsubmit="enviarCasoSolicitud(event)">
+                <input id="caseRequestId" type="hidden">
+                <label for="caseType">Tipo de caso</label>
+                <select id="caseType" required><option value="reporte">Reporte</option><option value="disputa">Disputa</option></select>
+                <label for="caseReason">Motivo</label><input id="caseReason" maxlength="120" required>
+                <label for="caseDescription">Cuéntanos qué ocurrió</label><textarea id="caseDescription" maxlength="3000" rows="4" required></textarea>
+                <label for="caseEvidence">Evidencia opcional (JPG, PNG o WEBP; máximo 5 MB)</label><input id="caseEvidence" type="file" accept="image/jpeg,image/png,image/webp">
+                <p id="caseFeedback" class="profile-feedback" aria-live="polite"></p>
+                <button id="caseSubmit" class="btn btn-primary auth-button" type="submit">Enviar caso</button>
+            </form>
+        </div>
+    </div>
+
 
     <!-- LIBRERÍA DEL MAPA Y JAVASCRIPT -->
 
+    <script src="config.js"></script>
     <script src="script.js"></script>
     <script src="perfil-profesional.js"></script>
     <script src="interacciones.js"></script>
