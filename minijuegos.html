@@ -27,6 +27,7 @@
                     <p>El barrio está patas arriba. Coordina a tu equipo, atiende los problemas y mantén a todos contentos.</p>
                     <div class="hero-actions">
                         <button id="playButton" type="button" class="arcade-button arcade-button-yellow"><span>JUGAR</span><b>▶</b></button>
+                        <button id="routeGameButton" type="button" class="arcade-button arcade-button-ghost"><span>RUTA RELÁMPAGO</span><b>⚡</b></button>
                         <button id="instructionsButton" type="button" class="arcade-button arcade-button-ghost">¿CÓMO SE JUEGA?</button>
                     </div>
                     <a class="small-return-link" href="index.html">Volver a la plataforma ServiApp</a>
@@ -111,12 +112,25 @@
                 </aside>
             </div>
         </section>
+
+        <section id="routeGameScreen" class="arcade-screen route-game-screen" hidden aria-labelledby="routeGameTitle">
+            <div class="subscreen-heading"><button id="routeBackButton" class="back-round" type="button" aria-label="Volver a Zona Arcade">←</button><div><span class="section-kicker">MODO CONTRARRELOJ</span><h2 id="routeGameTitle">Ruta Relámpago</h2></div><span class="prep-duration">⚡ Récord: <strong id="routeBestValue">0</strong></span></div>
+            <p class="screen-lede">Recoge herramientas para los servicios del barrio y esquiva los obstáculos. Tienes 45 segundos. Usa ←/→ o A/D; en celular, toca los controles.</p>
+            <div class="route-hud"><span>TIEMPO <strong id="routeTimeValue">45</strong></span><span>HERRAMIENTAS <strong id="routeScoreValue">0</strong></span><span>VIDAS <strong id="routeLivesValue">♥♥♥</strong></span></div>
+            <div class="route-canvas-wrap"><canvas id="routeCanvas" width="720" height="420" tabindex="0" aria-label="Juego Ruta Relámpago. Usa flechas o A y D para mover la camioneta, recoge herramientas y esquiva conos."></canvas></div>
+            <div class="route-controls" aria-label="Controles táctiles">
+                <button id="routeLeftButton" type="button" aria-label="Mover a la izquierda">←</button><button id="routePauseButton" type="button">PAUSAR</button><button id="routeRightButton" type="button" aria-label="Mover a la derecha">→</button>
+            </div>
+            <p id="routeStatus" class="route-status" aria-live="polite">Presiona iniciar para salir a la ruta.</p>
+            <button id="routeStartButton" class="arcade-button arcade-button-yellow" type="button"><span>INICIAR RUTA</span><b>▶</b></button>
+        </section>
     </main>
 
     <div id="arcadeOverlay" class="arcade-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="overlayTitle"><div id="overlayCard" class="overlay-card"></div></div>
     <div id="toast" class="arcade-toast" role="status" aria-live="polite"></div>
 
     <script src="config.js"></script>
+    <script src="arcade-ruta.js"></script>
     <script type="module" src="minijuegos.js"></script>
 </body>
 </html>

@@ -163,3 +163,20 @@ button:focus-visible,a:focus-visible,select:focus-visible,canvas:focus-visible {
 @keyframes level-flash { 40% { color:#fff; transform:scale(1.5); text-shadow:0 0 16px #ff77dc; } }
 @keyframes life-shake { 20%,60% { transform:translateX(-5px); } 40%,80% { transform:translateX(5px); } }
 @media(prefers-reduced-motion:reduce) { .score-jump,.level-up,.game-screen.life-shake { animation:none!important; } }
+
+/* Segundo modo arcade: Ruta Relámpago */
+.route-game-screen { max-width: 920px; margin: 0 auto; padding: 24px 16px 42px; }
+.route-hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px auto 12px; }
+.route-hud span { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border: 1px solid #343d70; border-radius: 8px; background: linear-gradient(135deg,#171d3d,#20264a); color: #aeb8df; font: 8px "Press Start 2P",monospace; }
+.route-hud strong { color: #8be6f3; font-size: 12px; }
+.route-hud span:nth-child(2) strong { color: #ffe574; }
+.route-hud span:nth-child(3) strong { color: #ff8c9f; letter-spacing: 2px; }
+.route-canvas-wrap { width: min(100%,720px); margin: 0 auto; overflow: hidden; border: 3px solid #5868a2; border-radius: 12px; background: #273648; box-shadow: 0 14px 38px #05061280,0 0 25px #55d7ec18; }
+.route-canvas-wrap canvas { display: block; width: 100%; height: auto; aspect-ratio: 12 / 7; }
+.route-status { min-height: 24px; margin: 12px auto; color: #c8ceef; text-align: center; font-size: 13px; }
+#routeStartButton { display: flex; margin: 0 auto; }
+.route-controls { display: flex; justify-content: center; gap: 12px; margin: 12px 0 0; }
+.route-controls button { min-width: 72px; min-height: 42px; border: 1px solid #555e94; border-radius: 8px; background: #191e3b; color: #f3edff; font: 9px "Press Start 2P",monospace; touch-action: manipulation; }
+.route-controls button:active { transform: translateY(2px); background: #29305c; }
+.route-controls button:disabled { opacity: .45; }
+@media(max-width:600px) { .route-hud { gap: 5px; }.route-hud span { display: grid; justify-items: center; gap: 8px; padding: 9px 4px; font-size: 7px; }.route-hud strong { font-size: 11px; }.route-canvas-wrap { border-width: 2px; }.route-controls button { min-width: 78px; min-height: 48px; } }

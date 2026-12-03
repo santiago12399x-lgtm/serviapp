@@ -211,11 +211,21 @@ function crearTarjetaProfesional(profesional) {
     const tarjeta = crearElemento("article", "service");
     const imagen = profesional.foto_perfil
         ? document.createElement("img")
-        : crearElemento("div", "service-image", ICONOS_CATEGORIA[profesional.categoria] || "🛠️");
+        : crearElemento("div", "service-image service-image-placeholder");
     if (profesional.foto_perfil) {
         imagen.className = "service-image service-image-photo";
         imagen.src = urlMediaServiApp(profesional.foto_perfil);
         imagen.alt = "Foto de " + (profesional.nombre || "profesional");
+        imagen.loading = "lazy";
+        imagen.addEventListener("error", () => {
+            const reemplazo = crearElemento("div", "service-image service-image-placeholder");
+            reemplazo.setAttribute("aria-label", "Foto no disponible");
+            reemplazo.appendChild(crearElemento("span", "service-placeholder-icon", ICONOS_CATEGORIA[profesional.categoria] || "🛠️"));
+            imagen.replaceWith(reemplazo);
+        }, { once: true });
+    } else {
+        imagen.setAttribute("aria-label", "Sin foto de perfil");
+        imagen.appendChild(crearElemento("span", "service-placeholder-icon", ICONOS_CATEGORIA[profesional.categoria] || "🛠️"));
     }
     const contenido = crearElemento("div", "service-content");
     const cabecera = crearElemento("div", "service-header");
@@ -225,13 +235,15 @@ function crearTarjetaProfesional(profesional) {
     cabecera.appendChild(identidad);
     cabecera.appendChild(crearElemento("span", "profile-category", profesional.categoria_nombre || "Profesional"));
     contenido.appendChild(cabecera);
-    contenido.appendChild(crearElemento("p", "", profesional.descripcion || profesional.servicios || "Perfil profesional de ServiApp."));
+    contenido.appendChild(crearElemento("p", "service-description", profesional.descripcion || profesional.servicios || "Conoce este perfil profesional y consulta sus servicios."));
     if (profesional.promedio_calificacion !== null && profesional.promedio_calificacion !== undefined) {
         const resumen = crearElemento("p", "review-stars");
         resumen.appendChild(crearResumenEstrellas(profesional.promedio_calificacion, profesional.cantidad_resenas, true));
         contenido.appendChild(resumen);
+    } else {
+        contenido.appendChild(crearElemento("p", "profile-no-reviews", "Nuevo en ServiApp · Aún sin reseñas"));
     }
-    contenido.appendChild(crearElemento("p", "profile-card-location", "📍 " + (profesional.ubicacion || "Ubicación no indicada")));
+    contenido.appendChild(crearElemento("p", "profile-card-location", "⌖  " + (profesional.ubicacion || "Ubicación no indicada")));
     contenido.appendChild(crearElemento("div", "price", precioProfesional(profesional.tarifa_desde)));
 
     const acciones = crearElemento("div", "worker-card-buttons");
@@ -249,6 +261,29 @@ function crearTarjetaProfesional(profesional) {
     return tarjeta;
 }
 
+let ultimoDirectorioProfesionales = [];
+
+function profesionalesOrdenados(profesionales) {
+    const orden = document.getElementById("directorySort")?.value || "recommended";
+    const lista = [...profesionales];
+    if (orden === "rating") {
+        lista.sort((a, b) => Number(b.promedio_calificacion || 0) - Number(a.promedio_calificacion || 0));
+    } else if (orden === "price") {
+        lista.sort((a, b) => {
+            const precioA = a.tarifa_desde === null || a.tarifa_desde === "" ? Infinity : Number(a.tarifa_desde);
+            const precioB = b.tarifa_desde === null || b.tarifa_desde === "" ? Infinity : Number(b.tarifa_desde);
+            return precioA - precioB;
+        });
+    } else if (orden === "name") {
+        lista.sort((a, b) => (a.oficio || a.nombre || "").localeCompare(b.oficio || b.nombre || "", "es", { sensitivity: "base" }));
+    }
+    return lista;
+}
+
+window.ordenarDirectorio = function () {
+    mostrarProfesionales(ultimoDirectorioProfesionales, "serviceGrid");
+};
+
 function mostrarProfesionales(profesionales, gridId) {
     const grid = document.getElementById(gridId);
     if (!grid) return;
@@ -257,7 +292,7 @@ function mostrarProfesionales(profesionales, gridId) {
         grid.appendChild(crearElemento("p", "worker-empty", "Aún no hay perfiles que coincidan. Vuelve a intentarlo más tarde."));
         return;
     }
-    profesionales.forEach((profesional) => grid.appendChild(crearTarjetaProfesional(profesional)));
+    profesionalesOrdenados(profesionales).forEach((profesional) => grid.appendChild(crearTarjetaProfesional(profesional)));
 }
 
 async function pedirProfesionales(filtros = {}) {
@@ -275,6 +310,7 @@ async function cargarDirectorioProfesionales() {
     if (status) status.textContent = "Cargando profesionales…";
     try {
         const perfiles = await pedirProfesionales();
+        ultimoDirectorioProfesionales = perfiles;
         mostrarProfesionales(perfiles, "serviceGrid");
         mostrarProfesionales(perfiles, "workerGrid");
         if (typeof actualizarMapaProfesionales === "function") actualizarMapaProfesionales(perfiles);
@@ -291,6 +327,7 @@ async function cargarDirectorioProfesionales() {
 }
 
 window.buscarServicios = async function () {
+    if (typeof window.mostrarPantallaServiApp === "function") window.mostrarPantallaServiApp("servicios");
     const status = document.getElementById("searchResultsStatus");
     const grid = document.getElementById("serviceGrid");
     const filtros = {
@@ -302,6 +339,7 @@ window.buscarServicios = async function () {
     grid.replaceChildren();
     try {
         const perfiles = await pedirProfesionales(filtros);
+        ultimoDirectorioProfesionales = perfiles;
         mostrarProfesionales(perfiles, "serviceGrid");
         if (typeof actualizarMapaProfesionales === "function") actualizarMapaProfesionales(perfiles);
         status.textContent = perfiles.length
@@ -320,6 +358,7 @@ window.seleccionarCategoria = function (categoria) {
 };
 
 window.buscarTrabajadoresCercanos = async function () {
+    if (typeof window.mostrarPantallaServiApp === "function") window.mostrarPantallaServiApp("cercanos");
     const estado = document.getElementById("estadoUbicacion");
     estado.textContent = "Cargando perfiles profesionales…";
     try {

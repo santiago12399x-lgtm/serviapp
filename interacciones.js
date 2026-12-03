@@ -205,13 +205,16 @@ function crearTarjetaSolicitud(solicitud, esProfesional, casos = []) {
     tarjeta.appendChild(crearNodo("p", "", solicitud.descripcion));
     tarjeta.appendChild(crearNodo("p", "", "Ubicación: " + solicitud.ubicacion));
     tarjeta.appendChild(crearNodo("small", "", "Fecha solicitada: " + new Date(solicitud.fecha_solicitada).toLocaleString("es-CO")));
-    tarjeta.appendChild(crearNodo("p", "", "Estado: " + estadoSolicitudLabel(solicitud.estado)));
+    const estado = crearNodo("span", "request-status status-" + solicitud.estado, estadoSolicitudLabel(solicitud.estado));
+    estado.setAttribute("aria-label", "Estado de la solicitud: " + estadoSolicitudLabel(solicitud.estado));
+    tarjeta.appendChild(estado);
     const casosSolicitud = casos.filter((caso) => Number(caso.solicitud) === Number(solicitud.id));
     casosSolicitud.forEach((caso) => {
         tarjeta.appendChild(crearNodo("p", "case-status-note", `${caso.tipo === "disputa" ? "Disputa" : "Reporte"}: ${caso.estado.replace("_", " ")} · ${caso.motivo}`));
         if (caso.resolucion) tarjeta.appendChild(crearNodo("p", "case-resolution-note", "Respuesta de administración: " + caso.resolucion));
     });
     const acciones = crearNodo("div", "dashboard-item-actions");
+    acciones.appendChild(botonAccionSolicitud("Abrir mensajes", "btn-secondary", () => window.abrirBandejaChat()));
     if (!casosSolicitud.some((caso) => ["abierto", "en_revision"].includes(caso.estado))) {
         acciones.appendChild(botonAccionSolicitud("Reportar problema", "btn-secondary", () => abrirCasoSolicitud(solicitud.id, solicitud.servicio)));
     }
@@ -259,7 +262,13 @@ async function cargarSolicitudes() {
         const solicitudes = await respuesta.json();
         const casos = respuestaCasos.ok ? await respuestaCasos.json() : [];
         if (!respuesta.ok) throw new Error("No se pudieron cargar las solicitudes.");
-        feedback.textContent = solicitudes.length ? "" : "Todavía no hay solicitudes.";
+        if (solicitudes.length) feedback.textContent = "";
+        else {
+            feedback.textContent = "";
+            const empty = crearNodo("div", "app-empty-state");
+            empty.append(crearNodo("span", "empty-state-icon", "▤"), crearNodo("strong", "", "Aquí aparecerán tus solicitudes"), crearNodo("p", "", "Cuando un cliente solicite un servicio o envíes tu primera solicitud, podrás seguir el estado desde aquí."));
+            lista.appendChild(empty);
+        }
         solicitudes.forEach((solicitud) => lista.appendChild(crearTarjetaSolicitud(solicitud, usuarioInteracciones().es_trabajador, casos)));
     } catch (error) {
         console.error(error);
