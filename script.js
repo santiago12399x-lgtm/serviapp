@@ -199,7 +199,7 @@ async function registrarUsuario(event) {
     try {
 
         const respuesta = await fetch(
-            "http://127.0.0.1:8000/api/usuarios/registro/",
+            API_USUARIOS + "registro/",
             {
                 method: "POST",
 
