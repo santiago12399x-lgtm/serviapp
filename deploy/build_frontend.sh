@@ -13,4 +13,4 @@ cp -R assets public/
 
 printf 'window.SERVIAPP_API_BASE_URL = "%s";\n' \
   "${SERVIAPP_API_BASE_URL:?SERVIAPP_API_BASE_URL is required}" \
-  > public/config.jspublic/config.js
+  > public/config.js
