@@ -9,10 +9,6 @@ services:
     startCommand: python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
     healthCheckPath: /api/usuarios/profesionales/
     autoDeployTrigger: commit
-    disk:
-      name: serviapp-media
-      mountPath: /opt/render/project/src/backend/media
-      sizeGB: 1
     envVars:
       - key: DJANGO_SECRET_KEY
         generateValue: true
