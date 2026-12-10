@@ -59,6 +59,6 @@ services:
 
 databases:
   - name: serviapp-db
-    plan: 0.1c-256mb
+    plan: free
     region: ohio
     databaseName: serviapp
