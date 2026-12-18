@@ -329,7 +329,7 @@ function actualizarUsuario(usuario) {
 
     if (botones.length > 0) {
 
-        botones[0].innerText = nombreCompleto(usuario);
+        botones[0].innerText = "Cerrar sesión";
 
         botones[0].onclick =
             cerrarSesion;
