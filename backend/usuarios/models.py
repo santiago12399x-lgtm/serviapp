@@ -97,6 +97,19 @@ class PerfilProfesional(models.Model):
         return f'{self.oficio} - {self.usuario.email}'
 
 
+class OficioSecundario(models.Model):
+    perfil = models.ForeignKey(PerfilProfesional, on_delete=models.CASCADE, related_name='oficios_secundarios')
+    categoria = models.CharField(max_length=20, choices=PerfilProfesional.CATEGORIAS)
+    oficio = models.CharField(max_length=100)
+    servicios = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.oficio} - {self.perfil.usuario.email}'
+
+
 class TrabajoProfesional(models.Model):
     perfil = models.ForeignKey(
         PerfilProfesional,
