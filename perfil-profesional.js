@@ -17,6 +17,8 @@ const ICONOS_CATEGORIA = {
 
 let perfilProfesionalGuardado = null;
 
+document.getElementById("addSecondaryTrade")?.addEventListener("click", () => agregarOficioSecundario());
+
 const CATEGORIAS_OFICIOS = [["hogar","Hogar"],["limpieza","Limpieza"],["tecnologia","Tecnología"],["belleza","Belleza"],["automovil","Automóvil"],["educacion","Educación"],["otros","Otros"]];
 
 function actualizarContadorOficiosSecundarios() {
