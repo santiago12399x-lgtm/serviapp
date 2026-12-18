@@ -86,22 +86,47 @@ async function guardarOficiosSecundarios() {
     boton.disabled = true;
     boton.textContent = "Guardando…";
     feedback.textContent = "Guardando oficios secundarios…";
-    const datos = new FormData();
-    datos.append("oficios_secundarios", JSON.stringify(secundarios));
 
     try {
+        // Enviar JSON evita que la lista anidada dependa del parseo multipart.
         const respuesta = await solicitudAutenticada(API_PERFIL_PROFESIONAL, {
             method: "PATCH",
-            body: datos
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ oficios_secundarios: secundarios })
         });
         const resultado = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok) {
             feedback.textContent = mensajeErrorApi(resultado, "No se pudieron guardar los oficios.");
             return;
         }
-        perfilProfesionalGuardado = resultado;
+
+        if (!Array.isArray(resultado.oficios_secundarios)) {
+            feedback.textContent = "El servidor no confirmó los oficios guardados. Intenta de nuevo.";
+            console.error("Respuesta inesperada al guardar oficios secundarios:", resultado);
+            return;
+        }
+
+        // Volver a consultar el perfil para confirmar que los datos quedaron en la base de datos.
+        const verificacion = await solicitudAutenticada(API_PERFIL_PROFESIONAL);
+        if (!verificacion.ok) {
+            perfilProfesionalGuardado = resultado;
+            feedback.textContent = "El servidor aceptó los oficios, pero no pudimos verificar su carga. Vuelve a abrir tu perfil.";
+            return;
+        }
+
+        const perfilActualizado = await verificacion.json();
+        perfilProfesionalGuardado = perfilActualizado;
+        document.getElementById("secondaryTradesList").replaceChildren();
+        (perfilActualizado.oficios_secundarios || []).slice(0, 2).forEach(agregarOficioSecundario);
+        actualizarContadorOficiosSecundarios();
+
+        if ((perfilActualizado.oficios_secundarios || []).length !== secundarios.length) {
+            feedback.textContent = "El servidor no devolvió todos los oficios. Revisa e intenta guardarlos nuevamente.";
+            return;
+        }
+
         boton.textContent = "¡Guardado!";
-        feedback.textContent = "✓ Oficios guardados correctamente.";
+        feedback.textContent = "✓ Oficios guardados y verificados correctamente.";
         await cargarDirectorioProfesionales();
     } catch (error) {
         console.error(error);
