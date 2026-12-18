@@ -346,12 +346,14 @@ class ListaProfesionalesView(generics.ListAPIView):
         busqueda = self.request.query_params.get('q', '').strip()
 
         if categoria and categoria != 'all':
-            queryset = queryset.filter(categoria=categoria)
+            queryset = queryset.filter(Q(categoria=categoria) | Q(oficios_secundarios__categoria=categoria)).distinct()
         if ubicacion:
             queryset = queryset.filter(ubicacion__icontains=ubicacion)
         if busqueda:
             queryset = queryset.filter(
                 Q(oficio__icontains=busqueda)
+                | Q(oficios_secundarios__oficio__icontains=busqueda)
+                | Q(oficios_secundarios__servicios__icontains=busqueda)
                 | Q(servicios__icontains=busqueda)
                 | Q(descripcion__icontains=busqueda)
                 | Q(ubicacion__icontains=busqueda)
