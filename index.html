@@ -664,70 +664,107 @@
             <button class="close-modal" type="button" onclick="cerrarEditorPerfilProfesional()">×</button>
             <h2 id="workerProfileTitle">Completa tu perfil profesional</h2>
             <p class="profile-editor-intro">Estos datos ayudarán a los clientes a encontrar tus servicios.</p>
-            <form id="workerProfileForm" onsubmit="guardarPerfilProfesional(event)">
-                <label for="workerCategory">Categoría</label>
-                <select id="workerCategory" required>
-                    <option value="">Selecciona una categoría</option>
-                    <option value="hogar">Hogar</option>
-                    <option value="limpieza">Limpieza</option>
-                    <option value="tecnologia">Tecnología</option>
-                    <option value="belleza">Belleza</option>
-                    <option value="automovil">Automóvil</option>
-                    <option value="educacion">Educación</option>
-                    <option value="otros">Otros</option>
-                </select>
-
-                <label for="workerTrade">Oficio o profesión principal</label>
-                <input id="workerTrade" type="text" maxlength="100" placeholder="Ej. Plomería" required>
-
-                <section class="secondary-trades-section" aria-labelledby="secondaryTradesTitle">
-                    <h3 id="secondaryTradesTitle">Otros oficios que ofreces</h3>
-                    <p>Puedes agregar hasta 3 oficios secundarios, cada uno con su categoría.</p>
-                    <div id="secondaryTradesList"></div>
-                    <button id="addSecondaryTrade" class="btn btn-secondary" type="button">+ Agregar otro oficio</button>
-                    <small id="secondaryTradesCounter">0 de 3 oficios secundarios</small>
-                </section>
-
-                <label for="workerServices">Servicios que ofreces</label>
-                <textarea id="workerServices" rows="3" placeholder="Describe los servicios que realizas" required></textarea>
-
-                <label for="workerDescription">Descripción</label>
-                <textarea id="workerDescription" rows="3" placeholder="Cuéntales a los clientes sobre tu trabajo" required></textarea>
-
-                <label for="workerProfilePhoto">Foto de perfil (JPG, PNG o WebP; máximo 5 MB)</label>
-                <input id="workerProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
-                <img id="workerProfilePhotoPreview" class="profile-photo-preview" alt="Vista previa de la foto de perfil" hidden>
-
-                <label for="workerExperience">Años de experiencia</label>
-                <input id="workerExperience" type="number" min="0" max="80" step="1" value="0" required>
-
-                <label for="workerLocation">Ciudad o zona de atención</label>
-                <input id="workerLocation" type="text" maxlength="120" placeholder="Ej. Bogotá, Chapinero" required>
-
-                <label>Ubicación aproximada en el mapa (opcional)</label>
-                <p class="location-privacy-note">Marca una zona aproximada de atención. La app redondea el punto para no mostrar una dirección exacta.</p>
-                <div class="location-picker-actions">
-                    <button type="button" class="btn btn-secondary" onclick="usarUbicacionActualProfesional()">Usar mi ubicación</button>
-                    <button type="button" class="btn btn-secondary" onclick="borrarUbicacionProfesional()">Quitar ubicación</button>
+            <form id="workerProfileForm" class="worker-profile-form" onsubmit="guardarPerfilProfesional(event)">
+                <div class="profile-form-section profile-form-section-main">
+                    <div class="profile-form-heading">
+                        <span class="profile-form-step">01</span>
+                        <div><h3>Tu actividad profesional</h3><p>Indica cuál es tu especialidad y qué otros trabajos realizas.</p></div>
+                    </div>
+                    <div class="profile-form-grid">
+                        <div class="profile-field">
+                            <label for="workerCategory">Categoría principal</label>
+                            <select id="workerCategory" required>
+                                <option value="">Selecciona una categoría</option>
+                                <option value="hogar">Hogar</option>
+                                <option value="limpieza">Limpieza</option>
+                                <option value="tecnologia">Tecnología</option>
+                                <option value="belleza">Belleza</option>
+                                <option value="automovil">Automóvil</option>
+                                <option value="educacion">Educación</option>
+                                <option value="otros">Otros</option>
+                            </select>
+                        </div>
+                        <div class="profile-field">
+                            <label for="workerTrade">Oficio o profesión principal</label>
+                            <input id="workerTrade" type="text" maxlength="100" placeholder="Ej. Plomería" required>
+                        </div>
+                    </div>
+                    <section class="secondary-trades-section" aria-labelledby="secondaryTradesTitle">
+                        <h3 id="secondaryTradesTitle">Otros oficios que ofreces</h3>
+                        <p>Puedes agregar hasta 3 oficios secundarios, cada uno con su categoría.</p>
+                        <div id="secondaryTradesList"></div>
+                        <button id="addSecondaryTrade" class="btn btn-secondary" type="button">+ Agregar otro oficio</button>
+                        <small id="secondaryTradesCounter">0 de 3 oficios secundarios</small>
+                    </section>
                 </div>
-                <div id="selectorUbicacionProfesional" class="location-picker-map" role="application" aria-label="Mapa para elegir una zona aproximada"></div>
-                <input id="workerLatitude" type="hidden">
-                <input id="workerLongitude" type="hidden">
-                <p id="workerLocationMapStatus" class="location-map-status" aria-live="polite">Haz clic en el mapa para elegir una zona aproximada.</p>
 
-                <label for="workerAvailability">Disponibilidad</label>
-                <input id="workerAvailability" type="text" maxlength="180" placeholder="Ej. Lunes a sábado, 8 a. m. a 6 p. m." required>
+                <div class="profile-form-section">
+                    <div class="profile-form-heading">
+                        <span class="profile-form-step">02</span>
+                        <div><h3>Información de tus servicios</h3><p>Cuéntales a los clientes qué haces y qué experiencia tienes.</p></div>
+                    </div>
+                    <div class="profile-field profile-field-full">
+                        <label for="workerServices">Servicios que ofreces</label>
+                        <textarea id="workerServices" rows="3" placeholder="Describe los servicios que realizas" required></textarea>
+                    </div>
+                    <div class="profile-field profile-field-full">
+                        <label for="workerDescription">Descripción de tu trabajo</label>
+                        <textarea id="workerDescription" rows="3" placeholder="Cuéntales a los clientes sobre tu trabajo" required></textarea>
+                    </div>
+                    <div class="profile-form-grid">
+                        <div class="profile-field">
+                            <label for="workerExperience">Años de experiencia</label>
+                            <input id="workerExperience" type="number" min="0" max="80" step="1" value="0" required>
+                        </div>
+                        <div class="profile-field">
+                            <label for="workerAvailability">Disponibilidad</label>
+                            <input id="workerAvailability" type="text" maxlength="180" placeholder="Ej. Lunes a sábado, 8 a. m. a 6 p. m." required>
+                        </div>
+                    </div>
+                </div>
 
-                <label for="workerRate">Tarifa desde (COP, opcional)</label>
-                <input id="workerRate" type="number" min="0" step="1000" placeholder="Ej. 45000">
+                <div class="profile-form-section">
+                    <div class="profile-form-heading">
+                        <span class="profile-form-step">03</span>
+                        <div><h3>Ubicación y contacto</h3><p>Define tu zona de atención y cómo pueden encontrarte.</p></div>
+                    </div>
+                    <div class="profile-form-grid">
+                        <div class="profile-field">
+                            <label for="workerLocation">Ciudad o zona de atención</label>
+                            <input id="workerLocation" type="text" maxlength="120" placeholder="Ej. Bogotá, Chapinero" required>
+                        </div>
+                        <div class="profile-field">
+                            <label for="workerRate">Tarifa desde (COP, opcional)</label>
+                            <input id="workerRate" type="number" min="0" step="1000" placeholder="Ej. 45000">
+                        </div>
+                    </div>
+                    <div class="profile-field profile-field-full">
+                        <label>Ubicación aproximada en el mapa (opcional)</label>
+                        <p class="location-privacy-note">Marca una zona aproximada de atención. La app redondea el punto para no mostrar una dirección exacta.</p>
+                        <div class="location-picker-actions">
+                            <button type="button" class="btn btn-secondary" onclick="usarUbicacionActualProfesional()">Usar mi ubicación</button>
+                            <button type="button" class="btn btn-secondary" onclick="borrarUbicacionProfesional()">Quitar ubicación</button>
+                        </div>
+                        <div id="selectorUbicacionProfesional" class="location-picker-map" role="application" aria-label="Mapa para elegir una zona aproximada"></div>
+                        <input id="workerLatitude" type="hidden">
+                        <input id="workerLongitude" type="hidden">
+                        <p id="workerLocationMapStatus" class="location-map-status" aria-live="polite">Haz clic en el mapa para elegir una zona aproximada.</p>
+                    </div>
+                    <div class="profile-field profile-field-full">
+                        <label for="workerProfilePhoto">Foto de perfil (JPG, PNG o WebP; máximo 5 MB)</label>
+                        <input id="workerProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
+                        <img id="workerProfilePhotoPreview" class="profile-photo-preview" alt="Vista previa de la foto de perfil" hidden>
+                    </div>
+                    <label class="profile-phone-consent profile-field-full">
+                        <input id="workerPhonePublic" type="checkbox">
+                        Permitir que mi teléfono de cuenta se muestre en el perfil público
+                    </label>
+                </div>
 
-                <label class="profile-phone-consent">
-                    <input id="workerPhonePublic" type="checkbox">
-                    Permitir que mi teléfono de cuenta se muestre en el perfil público
-                </label>
-
-                <p id="workerProfileFeedback" class="profile-feedback" aria-live="polite"></p>
-                <button id="workerProfileSave" type="submit" class="btn btn-primary auth-button">Guardar perfil</button>
+                <div class="profile-form-actions">
+                    <p id="workerProfileFeedback" class="profile-feedback" aria-live="polite"></p>
+                    <button id="workerProfileSave" type="submit" class="btn btn-primary auth-button">Guardar perfil</button>
+                </div>
             </form>
 
                 <div id="portfolioEditor" class="portfolio-editor" hidden>
