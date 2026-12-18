@@ -664,10 +664,38 @@
             <button class="close-modal" type="button" onclick="cerrarEditorPerfilProfesional()">×</button>
             <h2 id="workerProfileTitle">Completa tu perfil profesional</h2>
             <p class="profile-editor-intro">Estos datos ayudarán a los clientes a encontrar tus servicios.</p>
+            <div class="profile-form-section profile-form-section-photos">
+                <div class="profile-form-heading">
+                    <span class="profile-form-step">01</span>
+                    <div><h3>Fotos de tu perfil y tus trabajos</h3><p>Presenta tu perfil con una foto y muestra ejemplos de tus trabajos.</p></div>
+                </div>
+                    <div class="profile-field profile-field-full">
+                        <label for="workerProfilePhoto">Foto de perfil (JPG, PNG o WebP; máximo 5 MB)</label>
+                        <input id="workerProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
+                        <img id="workerProfilePhotoPreview" class="profile-photo-preview" alt="Vista previa de la foto de perfil" hidden>
+                    </div>
+            </div>
+
+                <div id="portfolioEditor" class="portfolio-editor" hidden>
+                    <h3>Fotos de trabajos</h3>
+                    <p>Agrega fotos de trabajos que ya realizaste. Usa imágenes JPG, PNG o WebP de hasta 5 MB.</p>
+                    <form id="portfolioForm" onsubmit="guardarTrabajoProfesional(event)">
+                        <label for="portfolioTitle">Nombre del trabajo</label>
+                        <input id="portfolioTitle" type="text" maxlength="100" required placeholder="Ej. Reparación de cocina">
+                        <label for="portfolioDescription">Descripción (opcional)</label>
+                        <textarea id="portfolioDescription" maxlength="400" rows="2" placeholder="Qué hiciste en este trabajo"></textarea>
+                        <label for="portfolioPhoto">Foto del trabajo</label>
+                        <input id="portfolioPhoto" type="file" accept="image/jpeg,image/png,image/webp" required>
+                        <p id="portfolioFeedback" class="profile-feedback" aria-live="polite"></p>
+                        <button id="portfolioSave" type="submit" class="btn btn-secondary auth-button">Subir foto del trabajo</button>
+                    </form>
+                    <div id="portfolioOwnGrid" class="portfolio-grid"></div>
+                </div>
+
             <form id="workerProfileForm" class="worker-profile-form" onsubmit="guardarPerfilProfesional(event)">
                 <div class="profile-form-section profile-form-section-main">
                     <div class="profile-form-heading">
-                        <span class="profile-form-step">01</span>
+                        <span class="profile-form-step">02</span>
                         <div><h3>Tu actividad profesional</h3><p>Indica cuál es tu especialidad y qué otros trabajos realizas.</p></div>
                     </div>
                     <div class="profile-form-grid">
@@ -700,7 +728,7 @@
 
                 <div class="profile-form-section">
                     <div class="profile-form-heading">
-                        <span class="profile-form-step">02</span>
+                        <span class="profile-form-step">03</span>
                         <div><h3>Información de tus servicios</h3><p>Cuéntales a los clientes qué haces y qué experiencia tienes.</p></div>
                     </div>
                     <div class="profile-field profile-field-full">
@@ -725,7 +753,7 @@
 
                 <div class="profile-form-section">
                     <div class="profile-form-heading">
-                        <span class="profile-form-step">03</span>
+                        <span class="profile-form-step">04</span>
                         <div><h3>Ubicación y contacto</h3><p>Define tu zona de atención y cómo pueden encontrarte.</p></div>
                     </div>
                     <div class="profile-form-grid">
@@ -750,11 +778,6 @@
                         <input id="workerLongitude" type="hidden">
                         <p id="workerLocationMapStatus" class="location-map-status" aria-live="polite">Haz clic en el mapa para elegir una zona aproximada.</p>
                     </div>
-                    <div class="profile-field profile-field-full">
-                        <label for="workerProfilePhoto">Foto de perfil (JPG, PNG o WebP; máximo 5 MB)</label>
-                        <input id="workerProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
-                        <img id="workerProfilePhotoPreview" class="profile-photo-preview" alt="Vista previa de la foto de perfil" hidden>
-                    </div>
                     <label class="profile-phone-consent profile-field-full">
                         <input id="workerPhonePublic" type="checkbox">
                         Permitir que mi teléfono de cuenta se muestre en el perfil público
@@ -767,21 +790,7 @@
                 </div>
             </form>
 
-                <div id="portfolioEditor" class="portfolio-editor" hidden>
-                    <h3>Fotos de trabajos</h3>
-                    <p>Agrega fotos de trabajos que ya realizaste. Usa imágenes JPG, PNG o WebP de hasta 5 MB.</p>
-                    <form id="portfolioForm" onsubmit="guardarTrabajoProfesional(event)">
-                        <label for="portfolioTitle">Nombre del trabajo</label>
-                        <input id="portfolioTitle" type="text" maxlength="100" required placeholder="Ej. Reparación de cocina">
-                        <label for="portfolioDescription">Descripción (opcional)</label>
-                        <textarea id="portfolioDescription" maxlength="400" rows="2" placeholder="Qué hiciste en este trabajo"></textarea>
-                        <label for="portfolioPhoto">Foto del trabajo</label>
-                        <input id="portfolioPhoto" type="file" accept="image/jpeg,image/png,image/webp" required>
-                        <p id="portfolioFeedback" class="profile-feedback" aria-live="polite"></p>
-                        <button id="portfolioSave" type="submit" class="btn btn-secondary auth-button">Subir foto del trabajo</button>
-                    </form>
-                    <div id="portfolioOwnGrid" class="portfolio-grid"></div>
-                </div>
+
         </div>
     </div>
 
