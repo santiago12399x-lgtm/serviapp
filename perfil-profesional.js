@@ -28,7 +28,7 @@ function actualizarContadorOficiosSecundarios() {
     const boton = document.getElementById("addSecondaryTrade");
     if (!lista || !contador || !boton) return;
     const cantidad = lista.querySelectorAll(".secondary-trade-row").length;
-    contador.textContent = `${cantidad} de 2 oficios secundarios`;
+    contador.textContent = `${cantidad} de 2 trabajos secundarios`;
     boton.disabled = cantidad >= 2;
 }
 
@@ -39,7 +39,7 @@ function agregarOficioSecundario(oficio = {}) {
     fila.className = "secondary-trade-row";
     const categoria = document.createElement("select");
     categoria.className = "secondary-trade-category";
-    categoria.setAttribute("aria-label", "Categoría del oficio secundario");
+    categoria.setAttribute("aria-label", "Categoría del trabajo secundario");
     CATEGORIAS_OFICIOS.forEach(([valor, nombre]) => {
         const opcion = document.createElement("option");
         opcion.value = valor; opcion.textContent = nombre; opcion.selected = oficio.categoria === valor;
@@ -48,10 +48,10 @@ function agregarOficioSecundario(oficio = {}) {
     const nombre = document.createElement("input");
     nombre.type = "text"; nombre.maxLength = 100; nombre.required = true;
     nombre.className = "secondary-trade-name"; nombre.placeholder = "Ej. Instalación de cámaras";
-    nombre.setAttribute("aria-label", "Nombre del oficio secundario"); nombre.value = oficio.oficio || "";
+    nombre.setAttribute("aria-label", "Nombre del trabajo secundario"); nombre.value = oficio.oficio || "";
     const servicios = document.createElement("input");
     servicios.type = "text"; servicios.maxLength = 300; servicios.className = "secondary-trade-services";
-    servicios.placeholder = "Servicios (opcional)"; servicios.setAttribute("aria-label", "Servicios del oficio secundario");
+    servicios.placeholder = "Servicios (opcional)"; servicios.setAttribute("aria-label", "Servicios del trabajo secundario");
     servicios.value = oficio.servicios || "";
     const quitar = document.createElement("button");
     quitar.type = "button"; quitar.className = "btn btn-secondary secondary-trade-remove"; quitar.textContent = "Quitar";
@@ -79,13 +79,13 @@ async function guardarOficiosSecundarios() {
 
     const secundarios = obtenerOficiosSecundarios();
     if (secundarios.some((oficio) => !oficio.oficio)) {
-        feedback.textContent = "Completa el nombre de cada oficio secundario o elimina la fila vacía.";
+        feedback.textContent = "Completa el nombre de cada trabajo secundario o elimina la fila vacía.";
         return;
     }
 
     boton.disabled = true;
     boton.textContent = "Guardando…";
-    feedback.textContent = "Guardando oficios secundarios…";
+    feedback.textContent = "Guardando trabajos secundarios…";
 
     try {
         // Enviar JSON evita que la lista anidada dependa del parseo multipart.
@@ -102,7 +102,7 @@ async function guardarOficiosSecundarios() {
 
         if (!Array.isArray(resultado.oficios_secundarios)) {
             feedback.textContent = "El servidor no confirmó los oficios guardados. Intenta de nuevo.";
-            console.error("Respuesta inesperada al guardar oficios secundarios:", resultado);
+            console.error("Respuesta inesperada al guardar trabajos secundarios:", resultado);
             return;
         }
 
@@ -269,7 +269,7 @@ async function guardarPerfilProfesional(event) {
 
     const secundarios = obtenerOficiosSecundarios();
     if (secundarios.some((oficio) => !oficio.oficio)) {
-        feedback.textContent = "Completa el nombre de cada oficio secundario o elimínalo.";
+        feedback.textContent = "Completa el nombre de cada trabajo secundario o elimínalo.";
         boton.disabled = false;
         return;
     }
