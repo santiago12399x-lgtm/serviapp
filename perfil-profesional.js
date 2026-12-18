@@ -18,6 +18,7 @@ const ICONOS_CATEGORIA = {
 let perfilProfesionalGuardado = null;
 
 document.getElementById("addSecondaryTrade")?.addEventListener("click", () => agregarOficioSecundario());
+document.getElementById("saveSecondaryTrades")?.addEventListener("click", guardarOficiosSecundarios);
 
 const CATEGORIAS_OFICIOS = [["hogar","Hogar"],["limpieza","Limpieza"],["tecnologia","Tecnología"],["belleza","Belleza"],["automovil","Automóvil"],["educacion","Educación"],["otros","Otros"]];
 
@@ -66,6 +67,46 @@ function obtenerOficiosSecundarios() {
         oficio: fila.querySelector(".secondary-trade-name").value.trim(),
         servicios: fila.querySelector(".secondary-trade-services").value.trim()
     }));
+}
+
+async function guardarOficiosSecundarios() {
+    const boton = document.getElementById("saveSecondaryTrades");
+    const feedback = document.getElementById("workerProfileFeedback");
+    if (!perfilProfesionalGuardado) {
+        feedback.textContent = "Primero guarda tu perfil profesional. Después podrás guardar los oficios secundarios por separado.";
+        return;
+    }
+
+    const secundarios = obtenerOficiosSecundarios();
+    if (secundarios.some((oficio) => !oficio.oficio)) {
+        feedback.textContent = "Completa el nombre de cada oficio secundario o elimínalo.";
+        return;
+    }
+
+    boton.disabled = true;
+    feedback.textContent = "Guardando oficios secundarios…";
+    const datos = new FormData();
+    datos.append("oficios_secundarios", JSON.stringify(secundarios));
+
+    try {
+        const respuesta = await solicitudAutenticada(API_PERFIL_PROFESIONAL, {
+            method: "PATCH",
+            body: datos
+        });
+        const resultado = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok) {
+            feedback.textContent = mensajeErrorApi(resultado, "No se pudieron guardar los oficios.");
+            return;
+        }
+        perfilProfesionalGuardado = resultado;
+        feedback.textContent = "Oficios secundarios guardados correctamente.";
+        await cargarDirectorioProfesionales();
+    } catch (error) {
+        console.error(error);
+        feedback.textContent = "No se pudo conectar con el servidor. Intenta de nuevo.";
+    } finally {
+        boton.disabled = false;
+    }
 }
 
 function usuarioActualServiApp() {
