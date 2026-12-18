@@ -84,6 +84,7 @@ async function guardarOficiosSecundarios() {
     }
 
     boton.disabled = true;
+    boton.textContent = "Guardando…";
     feedback.textContent = "Guardando oficios secundarios…";
     const datos = new FormData();
     datos.append("oficios_secundarios", JSON.stringify(secundarios));
@@ -99,6 +100,7 @@ async function guardarOficiosSecundarios() {
             return;
         }
         perfilProfesionalGuardado = resultado;
+        boton.textContent = "¡Guardado!";
         feedback.textContent = "✓ Oficios guardados correctamente.";
         await cargarDirectorioProfesionales();
     } catch (error) {
@@ -106,6 +108,7 @@ async function guardarOficiosSecundarios() {
         feedback.textContent = "No se pudo conectar con el servidor. Intenta de nuevo.";
     } finally {
         boton.disabled = false;
+        if (boton.textContent !== "¡Guardado!") boton.textContent = "Guardar oficios";
     }
 }
 
