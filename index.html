@@ -677,8 +677,16 @@
                     <option value="otros">Otros</option>
                 </select>
 
-                <label for="workerTrade">Oficio o profesión</label>
+                <label for="workerTrade">Oficio o profesión principal</label>
                 <input id="workerTrade" type="text" maxlength="100" placeholder="Ej. Plomería" required>
+
+                <section class="secondary-trades-section" aria-labelledby="secondaryTradesTitle">
+                    <h3 id="secondaryTradesTitle">Otros oficios que ofreces</h3>
+                    <p>Puedes agregar hasta 3 oficios secundarios, cada uno con su categoría.</p>
+                    <div id="secondaryTradesList"></div>
+                    <button id="addSecondaryTrade" class="btn btn-secondary" type="button">+ Agregar otro oficio</button>
+                    <small id="secondaryTradesCounter">0 de 3 oficios secundarios</small>
+                </section>
 
                 <label for="workerServices">Servicios que ofreces</label>
                 <textarea id="workerServices" rows="3" placeholder="Describe los servicios que realizas" required></textarea>
@@ -761,6 +769,7 @@
                     <h2 id="perfilNombre"></h2>
 
                     <span id="perfilOficio" class="profile-oficio"></span>
+                    <div id="perfilOficiosSecundarios" class="secondary-trade-badges"></div>
 
                     <span
                         id="perfilVerificado"
