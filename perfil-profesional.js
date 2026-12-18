@@ -71,15 +71,15 @@ function obtenerOficiosSecundarios() {
 
 async function guardarOficiosSecundarios() {
     const boton = document.getElementById("saveSecondaryTrades");
-    const feedback = document.getElementById("workerProfileFeedback");
+    const feedback = document.getElementById("secondaryTradesFeedback");
     if (!perfilProfesionalGuardado) {
-        feedback.textContent = "Primero guarda tu perfil profesional. Después podrás guardar los oficios secundarios por separado.";
+        feedback.textContent = "Primero guarda tu perfil profesional completo.";
         return;
     }
 
     const secundarios = obtenerOficiosSecundarios();
     if (secundarios.some((oficio) => !oficio.oficio)) {
-        feedback.textContent = "Completa el nombre de cada oficio secundario o elimínalo.";
+        feedback.textContent = "Completa el nombre de cada oficio secundario o elimina la fila vacía.";
         return;
     }
 
@@ -99,7 +99,7 @@ async function guardarOficiosSecundarios() {
             return;
         }
         perfilProfesionalGuardado = resultado;
-        feedback.textContent = "Oficios secundarios guardados correctamente.";
+        feedback.textContent = "✓ Oficios guardados correctamente.";
         await cargarDirectorioProfesionales();
     } catch (error) {
         console.error(error);
