@@ -17,6 +17,55 @@ const ICONOS_CATEGORIA = {
 
 let perfilProfesionalGuardado = null;
 
+const CATEGORIAS_OFICIOS = [["hogar","Hogar"],["limpieza","Limpieza"],["tecnologia","Tecnología"],["belleza","Belleza"],["automovil","Automóvil"],["educacion","Educación"],["otros","Otros"]];
+
+function actualizarContadorOficiosSecundarios() {
+    const lista = document.getElementById("secondaryTradesList");
+    const contador = document.getElementById("secondaryTradesCounter");
+    const boton = document.getElementById("addSecondaryTrade");
+    if (!lista || !contador || !boton) return;
+    const cantidad = lista.querySelectorAll(".secondary-trade-row").length;
+    contador.textContent = `${cantidad} de 3 oficios secundarios`;
+    boton.disabled = cantidad >= 3;
+}
+
+function agregarOficioSecundario(oficio = {}) {
+    const lista = document.getElementById("secondaryTradesList");
+    if (!lista || lista.querySelectorAll(".secondary-trade-row").length >= 3) return;
+    const fila = document.createElement("div");
+    fila.className = "secondary-trade-row";
+    const categoria = document.createElement("select");
+    categoria.className = "secondary-trade-category";
+    categoria.setAttribute("aria-label", "Categoría del oficio secundario");
+    CATEGORIAS_OFICIOS.forEach(([valor, nombre]) => {
+        const opcion = document.createElement("option");
+        opcion.value = valor; opcion.textContent = nombre; opcion.selected = oficio.categoria === valor;
+        categoria.appendChild(opcion);
+    });
+    const nombre = document.createElement("input");
+    nombre.type = "text"; nombre.maxLength = 100; nombre.required = true;
+    nombre.className = "secondary-trade-name"; nombre.placeholder = "Ej. Instalación de cámaras";
+    nombre.setAttribute("aria-label", "Nombre del oficio secundario"); nombre.value = oficio.oficio || "";
+    const servicios = document.createElement("input");
+    servicios.type = "text"; servicios.maxLength = 300; servicios.className = "secondary-trade-services";
+    servicios.placeholder = "Servicios (opcional)"; servicios.setAttribute("aria-label", "Servicios del oficio secundario");
+    servicios.value = oficio.servicios || "";
+    const quitar = document.createElement("button");
+    quitar.type = "button"; quitar.className = "btn btn-secondary secondary-trade-remove"; quitar.textContent = "Quitar";
+    quitar.addEventListener("click", () => { fila.remove(); actualizarContadorOficiosSecundarios(); });
+    fila.append(categoria, nombre, servicios, quitar);
+    lista.appendChild(fila);
+    actualizarContadorOficiosSecundarios();
+}
+
+function obtenerOficiosSecundarios() {
+    return Array.from(document.querySelectorAll("#secondaryTradesList .secondary-trade-row")).map((fila) => ({
+        categoria: fila.querySelector(".secondary-trade-category").value,
+        oficio: fila.querySelector(".secondary-trade-name").value.trim(),
+        servicios: fila.querySelector(".secondary-trade-services").value.trim()
+    }));
+}
+
 function usuarioActualServiApp() {
     try {
         return JSON.parse(sessionStorage.getItem("serviappUsuario") || "null");
@@ -51,6 +100,9 @@ function abrirEditorPerfilProfesional(perfil) {
         : "Completa tu perfil profesional";
     document.getElementById("workerCategory").value = perfil?.categoria || "";
     document.getElementById("workerTrade").value = perfil?.oficio || "";
+    document.getElementById("secondaryTradesList").replaceChildren();
+    (perfil?.oficios_secundarios || []).forEach(agregarOficioSecundario);
+    actualizarContadorOficiosSecundarios();
     document.getElementById("workerServices").value = perfil?.servicios || "";
     document.getElementById("workerDescription").value = perfil?.descripcion || "";
     document.getElementById("workerExperience").value = perfil?.experiencia_anios ?? 0;
@@ -144,10 +196,17 @@ async function guardarPerfilProfesional(event) {
     boton.disabled = true;
     feedback.textContent = "Guardando tu perfil…";
 
+    const secundarios = obtenerOficiosSecundarios();
+    if (secundarios.some((oficio) => !oficio.oficio)) {
+        feedback.textContent = "Completa el nombre de cada oficio secundario o elimínalo.";
+        boton.disabled = false;
+        return;
+    }
     const tarifa = document.getElementById("workerRate").value.trim();
     const datos = new FormData();
     datos.append("categoria", document.getElementById("workerCategory").value);
     datos.append("oficio", document.getElementById("workerTrade").value.trim());
+    datos.append("oficios_secundarios", JSON.stringify(secundarios));
     datos.append("servicios", document.getElementById("workerServices").value.trim());
     datos.append("descripcion", document.getElementById("workerDescription").value.trim());
     datos.append("experiencia_anios", document.getElementById("workerExperience").value);
@@ -231,6 +290,7 @@ function crearTarjetaProfesional(profesional) {
     const cabecera = crearElemento("div", "service-header");
     const identidad = document.createElement("div");
     identidad.appendChild(crearElemento("h3", "", profesional.oficio || profesional.categoria_nombre || "Servicio profesional"));
+    (profesional.oficios_secundarios || []).forEach((oficio) => identidad.appendChild(crearElemento("span", "secondary-trade-card-label", oficio.oficio)));
     identidad.appendChild(crearElemento("span", "", "👤 " + (profesional.nombre || "Profesional ServiApp")));
     cabecera.appendChild(identidad);
     cabecera.appendChild(crearElemento("span", "profile-category", profesional.categoria_nombre || "Profesional"));
@@ -386,6 +446,9 @@ window.verPerfilTrabajador = async function (id) {
         document.getElementById("perfilIcono").hidden = Boolean(perfil.foto_perfil);
         document.getElementById("perfilNombre").textContent = perfil.nombre || "Profesional ServiApp";
         document.getElementById("perfilOficio").textContent = perfil.oficio || perfil.categoria_nombre || "";
+        const secundarios = document.getElementById("perfilOficiosSecundarios");
+        secundarios.replaceChildren();
+        (perfil.oficios_secundarios || []).forEach((oficio) => secundarios.appendChild(crearElemento("span", "secondary-trade-badge", `${oficio.oficio} · ${CATEGORIAS_OFICIOS.find(([valor]) => valor === oficio.categoria)?.[1] || "Otros"}`)));
         document.getElementById("perfilDescripcion").textContent = perfil.descripcion || "";
         document.getElementById("perfilCalificacion").textContent = (perfil.experiencia_anios || 0) + " años";
         document.getElementById("perfilServicios").textContent = perfil.servicios || "No especificados";
