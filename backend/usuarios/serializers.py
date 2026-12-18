@@ -1,3 +1,5 @@
+import json
+
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from decimal import Decimal, ROUND_HALF_UP
@@ -9,6 +11,7 @@ from .models import (
     MensajeChat,
     PuntuacionArcade,
     PerfilProfesional,
+    OficioSecundario,
     Resena,
     SolicitudServicio,
     TrabajoProfesional,
@@ -93,7 +96,15 @@ class LoginTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
+class OficioSecundarioSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OficioSecundario
+        fields = ['id', 'categoria', 'oficio', 'servicios']
+        read_only_fields = ['id']
+
+
 class PerfilProfesionalSerializer(serializers.ModelSerializer):
+    oficios_secundarios = OficioSecundarioSerializer(many=True, required=False)
     tarifa_desde = serializers.DecimalField(
         max_digits=10,
         decimal_places=2,
@@ -124,7 +135,9 @@ class PerfilProfesionalSerializer(serializers.ModelSerializer):
             'id',
             'categoria',
             'oficio',
+            'oficios_secundarios',
             'servicios',
+            'oficios_secundarios',
             'descripcion',
             'experiencia_anios',
             'ubicacion',
@@ -140,6 +153,13 @@ class PerfilProfesionalSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'creado', 'actualizado']
 
     def to_internal_value(self, data):
+        data = data.copy()
+        secundarios = data.get('oficios_secundarios')
+        if isinstance(secundarios, str):
+            try:
+                data['oficios_secundarios'] = json.loads(secundarios or '[]')
+            except (TypeError, ValueError):
+                raise serializers.ValidationError({'oficios_secundarios': 'La lista de oficios secundarios no tiene un formato válido.'})
         # The profile form submits blank hidden inputs when the user removes
         # their map location. Normalize them to null before DecimalField parses.
         data = data.copy()
@@ -147,6 +167,31 @@ class PerfilProfesionalSerializer(serializers.ModelSerializer):
             if data.get(campo) == '':
                 data[campo] = None
         return super().to_internal_value(data)
+
+    def validate_oficios_secundarios(self, value):
+        if len(value) > 3:
+            raise serializers.ValidationError('Puedes agregar máximo 3 oficios secundarios.')
+        vistos = set()
+        for item in value:
+            clave = (item['categoria'], item['oficio'].strip().casefold())
+            if clave in vistos:
+                raise serializers.ValidationError('No repitas el mismo oficio secundario.')
+            vistos.add(clave)
+        return value
+
+    def create(self, validated_data):
+        secundarios = validated_data.pop('oficios_secundarios', [])
+        perfil = super().create(validated_data)
+        OficioSecundario.objects.bulk_create([OficioSecundario(perfil=perfil, **item) for item in secundarios])
+        return perfil
+
+    def update(self, instance, validated_data):
+        secundarios = validated_data.pop('oficios_secundarios', None)
+        perfil = super().update(instance, validated_data)
+        if secundarios is not None:
+            perfil.oficios_secundarios.all().delete()
+            OficioSecundario.objects.bulk_create([OficioSecundario(perfil=perfil, **item) for item in secundarios])
+        return perfil
 
     def validate_foto_perfil(self, value):
         if value and value.size > 5 * 1024 * 1024:
@@ -400,6 +445,7 @@ class MensajeChatSerializer(serializers.ModelSerializer):
 
 
 class PerfilProfesionalPublicoSerializer(serializers.ModelSerializer):
+    oficios_secundarios = OficioSecundarioSerializer(many=True, read_only=True)
     nombre = serializers.SerializerMethodField()
     telefono = serializers.SerializerMethodField()
     categoria_nombre = serializers.CharField(source='get_categoria_display', read_only=True)
