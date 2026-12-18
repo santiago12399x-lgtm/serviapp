@@ -168,8 +168,8 @@ class PerfilProfesionalSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
     def validate_oficios_secundarios(self, value):
-        if len(value) > 3:
-            raise serializers.ValidationError('Puedes agregar máximo 3 oficios secundarios.')
+        if len(value) > 2:
+            raise serializers.ValidationError('Puedes agregar máximo 2 oficios secundarios.')
         vistos = set()
         for item in value:
             clave = (item['categoria'], item['oficio'].strip().casefold())
